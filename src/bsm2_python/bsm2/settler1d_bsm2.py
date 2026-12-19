@@ -355,7 +355,14 @@ def get_output(ys_int, ys_in, nooflayers, tempmodel, q_r, q_w, dim, asm1par, sed
         ys_ret[XD4] = ys_ret[TSS] / ys_in[TSS] * ys_in[XD4]
         ys_ret[XD5] = ys_ret[TSS] / ys_in[TSS] * ys_in[XD5]
     else:
-        ys_ret[XI : XD5 + 1] = 0.0
+        ys_ret[XI] = 0.0
+        ys_ret[XS] = 0.0
+        ys_ret[XBH] = 0.0
+        ys_ret[XBA] = 0.0
+        ys_ret[XP] = 0.0
+        ys_ret[XND] = 0.0
+        ys_ret[XD4] = 0.0
+        ys_ret[XD5] = 0.0
 
     ys_ret[Q] = q_r
 
@@ -389,7 +396,14 @@ def get_output(ys_int, ys_in, nooflayers, tempmodel, q_r, q_w, dim, asm1par, sed
         ys_eff[XD4] = ys_eff[TSS] / ys_in[TSS] * ys_in[XD4]
         ys_eff[XD5] = ys_eff[TSS] / ys_in[TSS] * ys_in[XD5]
     else:
-        ys_eff[XI : XD5 + 1] = 0.0
+        ys_eff[XI] = 0.0
+        ys_eff[XS] = 0.0
+        ys_eff[XBH] = 0.0
+        ys_eff[XBA] = 0.0
+        ys_eff[XP] = 0.0
+        ys_eff[XND] = 0.0
+        ys_eff[XD4] = 0.0
+        ys_eff[XD5] = 0.0
 
     ys_eff[Q] = ys_in[Q] - q_w - q_r
 
@@ -406,15 +420,21 @@ def get_output(ys_int, ys_in, nooflayers, tempmodel, q_r, q_w, dim, asm1par, sed
     if sludge_level == nooflayers:
         sludge_height = h * nooflayers
     elif sludge_level == nooflayers - 1:
-        sludge_height = sludge_level * h + h * (ys_int[0] / ys_int[1])
+        denom = ys_int[7 * nooflayers + 1]
+        ratio = ys_int[7 * nooflayers] / denom if denom != 0.0 else 0.0
+        sludge_height = sludge_level * h + h * ratio
     elif sludge_level == 0:
-        sludge_height = (
-            h * (ys_int[8 * nooflayers - 1] + ys_int[8 * nooflayers - 2]) / (sedpar[6] - ys_int[8 * nooflayers - 2])
-        )
+        denom = sedpar[6] - ys_int[8 * nooflayers - 2]
+        ratio = (ys_int[8 * nooflayers - 1] + ys_int[8 * nooflayers - 2]) / denom if denom != 0.0 else 0.0
+        sludge_height = h * ratio
     else:
-        sludge_height = sludge_level * h + h * (
-            ys_int[8 * nooflayers - 1 - sludge_level] + ys_int[8 * nooflayers - 2 - sludge_level]
-        ) / (ys_int[8 * nooflayers - sludge_level] - ys_int[8 * nooflayers - 2 - sludge_level])
+        denom = ys_int[8 * nooflayers - sludge_level] - ys_int[8 * nooflayers - 2 - sludge_level]
+        ratio = (
+            (ys_int[8 * nooflayers - 1 - sludge_level] + ys_int[8 * nooflayers - 2 - sludge_level]) / denom
+            if denom != 0.0
+            else 0.0
+        )
+        sludge_height = sludge_level * h + h * ratio
 
     return ys_ret, ys_was, ys_eff, sludge_height, ys_tss_internal
 
@@ -544,7 +564,7 @@ class Settler(Module):
         self.ys0 = ys_int
 
         ys_ret, ys_was, ys_eff, sludge_height, ys_tss_internal = get_output(
-            ys_int, ys_in, nooflayers, self.tempmodel, self.q_r, self.q_w, self.dim, self.asm1par, self.sedpar
+            ys_int, ys_in, nooflayers, self.tempmodel, q_r, q_w, self.dim, self.asm1par, self.sedpar
         )
 
         return ys_ret, ys_was, ys_eff, sludge_height, ys_tss_internal

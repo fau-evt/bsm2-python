@@ -106,6 +106,7 @@ class BSM2CL(BSM2Base):
         den_act4 = [aerationcontrolinit.T_KLA4**2, 2 * aerationcontrolinit.T_KLA4, 1]
         self.kla4_actuator = Actuator(num_act, den_act4)
 
+        rng_mode = 2  # random number generator mode
         if use_noise == 0:
             self.noise_so4 = np.zeros(2)
             self.noise_timestep = np.array((0, self.endtime)).flatten()
@@ -125,30 +126,31 @@ class BSM2CL(BSM2Base):
             self.noise_so4 = noise_data[:, 1].flatten()
             self.noise_timestep = noise_data[:, 0].flatten()
             del noise_data
+        elif use_noise != rng_mode:
+            err = 'use_noise has to be 0, 1 or 2'
+            raise ValueError(err)
 
-        if timestep is None:
-            # calculate difference between each time step in data_in
+        if timestep is None and use_noise == 1:
             self.simtime = self.noise_timestep
             self.timesteps = np.diff(
                 self.noise_timestep, append=(2 * self.noise_timestep[-1,] - self.noise_timestep[-2,])
             )
-        else:
+        elif timestep is not None:
             self.simtime = np.arange(0, self.data_in[-1, 0], timestep)
             self.timesteps = timestep * np.ones(len(self.simtime))
 
         self.simtime = self.simtime[self.simtime <= self.endtime]
+        self.timesteps = self.timesteps[: len(self.simtime)]
+        self.eval_idx = np.array(
+            [np.where(self.simtime <= self.evaltime[0])[0][-1], np.where(self.simtime <= self.evaltime[1])[0][-1]]
+        )
+        if len(self.simtime) != len(self.y_in_all):
+            self._init_result_arrays()
 
-        rng_mode = 2  # random number generator mode
-        if use_noise in {0, 1}:
-            pass
-        elif use_noise == rng_mode:
-            np.random.seed(noise_seed)
-            # create random noise array with mean 0 and variance 1
-            self.noise_so4 = np.random.normal(0, 1, len(self.simtime)).flatten()
+        if use_noise == rng_mode:
+            rng = np.random.default_rng(noise_seed)
+            self.noise_so4 = rng.normal(0, 1, len(self.simtime)).flatten()
             self.noise_timestep = self.simtime
-        else:
-            err = 'use_noise has to be 0, 1 or 2'
-            raise ValueError(err)
 
         self.data_time = self.data_in[:, 0]
         # self.simtime = np.arange(0, self.endtime, self.timestep)
@@ -156,27 +158,6 @@ class BSM2CL(BSM2Base):
         self.kla4_a = aerationcontrolinit.KLA4_INIT
         self.kla3_a = aerationcontrolinit.KLA3GAIN * self.kla4_a
         self.kla5_a = aerationcontrolinit.KLA5GAIN * self.kla4_a
-
-        self.y_in_all = np.zeros((len(self.simtime), 21))
-        self.y_eff_all = np.zeros((len(self.simtime), 21))
-        self.y_in_bp_all = np.zeros((len(self.simtime), 21))
-        self.to_primary_all = np.zeros((len(self.simtime), 21))
-        self.prim_in_all = np.zeros((len(self.simtime), 21))
-        self.qpass_plant_all = np.zeros((len(self.simtime), 21))
-        self.qpassplant_to_as_all = np.zeros((len(self.simtime), 21))
-        self.qpassAS_all = np.zeros((len(self.simtime), 21))
-        self.to_as_all = np.zeros((len(self.simtime), 21))
-        self.feed_settler_all = np.zeros((len(self.simtime), 21))
-        self.qthick2AS_all = np.zeros((len(self.simtime), 21))
-        self.qthick2prim_all = np.zeros((len(self.simtime), 21))
-        self.qstorage2AS_all = np.zeros((len(self.simtime), 21))
-        self.qstorage2prim_all = np.zeros((len(self.simtime), 21))
-        self.sludge_all = np.zeros((len(self.simtime), 21))
-        self.iqi_all = np.zeros(len(self.simtime))
-        self.eqi_all = np.zeros(len(self.simtime))
-        self.oci_all = np.zeros(len(self.simtime))
-        self.oci_factors_all = np.zeros((len(self.simtime), 8))
-        self.violation_all = np.zeros(len(self.simtime))
 
     def step(self, i: int, so4ref: float | None = None):
         """Simulates one time step of the BSM2 model.
