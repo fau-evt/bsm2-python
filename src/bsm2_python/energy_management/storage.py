@@ -99,8 +99,12 @@ class BiogasStorage:
             The biogas object with the updated gas composition.
         """
 
-        self.gas_composition = self.biogas.mix(self.gas_composition, self.vol, gas_flow_in_composition, gas_flow_in)
-        self.vol += gas_flow_in * time_diff
+        gas_flow_in_clamped = max(gas_flow_in, 0.0)
+        gas_in_vol = max(gas_flow_in_clamped * time_diff, 0.0)
+        self.inflow = gas_flow_in_clamped
+        self.gas_composition = self.biogas.mix(self.gas_composition, self.vol, gas_flow_in_composition, gas_in_vol)
+        self.vol += gas_in_vol
+        self.tendency = self.inflow - self.outflow
 
         return self.biogas
 
@@ -122,17 +126,24 @@ class BiogasStorage:
             The surplus and deficiency of the storage, respectively [Nm³].
         """
 
-        self.vol -= gas_flow_out * time_diff
+        gas_flow_out_clamped = max(gas_flow_out, 0.0)
+        requested_vol = gas_flow_out_clamped * time_diff
+
+        if requested_vol > self.vol:
+            self.deficiency = requested_vol - self.vol
+            self.outflow = self.vol / time_diff if time_diff > 0.0 else 0.0
+            self.vol = 0.0
+        else:
+            self.deficiency = 0.0
+            self.outflow = gas_flow_out_clamped
+            self.vol -= requested_vol
 
         if self.vol > self.max_vol:
             self.surplus = self.vol - self.max_vol
             self.vol = self.max_vol
         else:
-            self.surplus = 0
-        if self.vol < 0:
-            self.deficiency = -self.vol
-            self.vol = 0
-        else:
-            self.deficiency = 0
+            self.surplus = 0.0
+
+        self.tendency = self.inflow - self.outflow
 
         return self.surplus, self.deficiency

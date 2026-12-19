@@ -1,5 +1,5 @@
 import numpy as np
-from numba import boolean, float64, int32
+from numba import boolean, float64
 from numba.experimental import jitclass
 
 from bsm2_python.energy_management.module import Module
@@ -27,8 +27,8 @@ from bsm2_python.gases.gases import GasMix
         ('_load', float64),
         # ============ Compressor ============
         ('gas', GasMix.class_type.instance_type),
-        ('p_in', int32),
-        ('p_out', int32),
+        ('p_in', float64),
+        ('p_out', float64),
         ('eta', float64),
         ('t_in', float64),
         ('t_out', float64),
@@ -69,7 +69,10 @@ class Compressor(Module):
         self.eta = eta
         self.t_in = t_in
         self.t_out = (
-            ((self.t_in + 273.15) * ((self.p_out / self.p_in) ** (self.gas.kappa - 1)) - (self.t_in + 273.15))
+            (
+                (self.t_in + 273.15) * ((self.p_out / self.p_in) ** ((self.gas.kappa - 1) / self.gas.kappa))
+                - (self.t_in + 273.15)
+            )
             / self.eta
             + (self.t_in + 273.15)
             - 273.15
@@ -85,6 +88,22 @@ class Compressor(Module):
         ) / 3600
         self.opex_factor = opex_factor
         self.capex = 88000 * pow(self.max_el_power_uptake, 0.55)  # source https://doi.org/10.1016/j.egypro.2013.06.183
+        self.global_time = 0.0
+        self._runtime = 0.0
+        self._remaining_maintenance_time = 0.0
+        self._products = np.array([0.0])
+        self._consumption = np.array([0.0])
+        self._time_since_last_maintenance = 0.0
+        self._total_maintenance_time = 0.0
+        self.maintenance_cost_per_hour = 0.0
+        self.mttf = 0.0
+        self.mttr = 0.0
+        self.load_change_time = 0.0
+        self._remaining_load_change_time = 0.0
+        self._previous_load = 0.0
+        self._ready_to_change_load = True
+        self._under_maintenance = False
+        self._load = 0.0
 
     def calculate_load(self, gas_flow: float) -> float:
         """Calculates the load of the compressor based on the gas flow.

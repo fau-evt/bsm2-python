@@ -280,9 +280,9 @@ class Economics:
         Parameters
         ----------
         net_electricity_wwtp : float
-            The electricity bought from the grid minus the electricity sold to the grid [kWh].
+            The net power bought from the grid minus the power sold to the grid [kW].
         simtime : np.ndarray
-            The simulation time array [h].
+            The simulation time array [d].
         idx : int
             The simulation time index.
 
@@ -292,14 +292,16 @@ class Economics:
             The income for the timestep [€].
         """
 
-        income = 0
-        time_diff = simtime[idx] if idx == 0 else simtime[idx] - simtime[idx - 1]
+        income = 0.0
+        time_diff_days = simtime[idx] if idx == 0 else simtime[idx] - simtime[idx - 1]
+        time_diff_hours = time_diff_days * 24.0
+        energy_mwh = net_electricity_wwtp * time_diff_hours / 1000.0
 
         el_price_idx = np.argmin(np.abs(self.price_times - simtime[idx]))
         if net_electricity_wwtp < 0 and self.electricity_prices[el_price_idx] > 0:
-            income = -net_electricity_wwtp * self.electricity_prices[el_price_idx] * time_diff
+            income = -energy_mwh * self.electricity_prices[el_price_idx]
         elif net_electricity_wwtp > 0 and self.electricity_prices[el_price_idx] < 0:
-            income = net_electricity_wwtp * -self.electricity_prices[el_price_idx] * time_diff
+            income = energy_mwh * -self.electricity_prices[el_price_idx]
         self.cum_cash_flow += income
         return income
 
@@ -309,9 +311,9 @@ class Economics:
         Parameters
         ----------
         net_electricity_wwtp : float
-            The electricity bought from the grid minus the electricity sold to the grid [kWh].
+            The net power bought from the grid minus the power sold to the grid [kW].
         simtime : np.ndarray
-            The simulation time array [h].
+            The simulation time array [d].
         idx : int
             The simulation time index.
 
@@ -321,14 +323,16 @@ class Economics:
             The expenditures for the timestep [€].
         """
 
-        time_diff = simtime[idx] if idx == 0 else simtime[idx] - simtime[idx - 1]
+        time_diff_days = simtime[idx] if idx == 0 else simtime[idx] - simtime[idx - 1]
+        time_diff_hours = time_diff_days * 24.0
+        energy_mwh = net_electricity_wwtp * time_diff_hours / 1000.0
         el_price_idx = np.argmin(np.abs(self.price_times - simtime[idx]))
-        expenditure_capex = self.get_total_capex(time_diff)
-        expenditure_opex = self.get_total_opex(time_diff)
-        expenditure_electricity = 0
+        expenditure_capex = self.get_total_capex(time_diff_hours)
+        expenditure_opex = self.get_total_opex(time_diff_hours)
+        expenditure_electricity = 0.0
         if net_electricity_wwtp > 0 and self.electricity_prices[el_price_idx] > 0:
-            expenditure_electricity = net_electricity_wwtp * self.electricity_prices[el_price_idx] * time_diff
+            expenditure_electricity = energy_mwh * self.electricity_prices[el_price_idx]
         elif net_electricity_wwtp < 0 and self.electricity_prices[el_price_idx] < 0:
-            expenditure_electricity = net_electricity_wwtp * self.electricity_prices[el_price_idx] * time_diff
+            expenditure_electricity = energy_mwh * self.electricity_prices[el_price_idx]
         self.cum_cash_flow -= expenditure_capex + expenditure_opex + expenditure_electricity
         return expenditure_capex + expenditure_opex + expenditure_electricity

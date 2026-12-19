@@ -47,13 +47,13 @@ class GasParams:
     CO2: ClassVar[dict] = {
         'rho_norm': 1.98,  # kg/Nm^3
         'cp': 0.846,  # kJ/kg/K
-        'mole': 0.0441,  # kg/mol
+        'mole': 0.04401,  # kg/mol
         'kappa': 1.30,
         # from https://www.powderprocess.net/Tools_html/Data_Diagrams/Tools_isentropic_coefficients.html
     }
 
     N2: ClassVar[dict] = {
-        'mole': 0.0147,  # kg/mol
+        'mole': 0.028014,  # kg/mol
         'rho_norm': 1.25,  # kg/Nm^3
         'cp': 1.04,  # kJ/kg/K
         'kappa': 1.40,

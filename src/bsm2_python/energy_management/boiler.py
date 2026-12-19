@@ -77,6 +77,18 @@ class Boiler(Module):
         self._consumption = np.array([0.0])
         self.biogas = biogas
         self.stepless_intervals = stepless_intervals
+        self.global_time = 0.0
+        self._runtime = 0.0
+        self._remaining_maintenance_time = 0.0
+        self._time_since_last_maintenance = 0.0
+        self._total_maintenance_time = 0.0
+        self.maintenance_cost_per_hour = 0.0
+        self.mttf = 0.0
+        self.mttr = 0.0
+        self._remaining_load_change_time = 0.0
+        self._previous_load = 0.0
+        self._ready_to_change_load = True
+        self._under_maintenance = False
         self._load = 0.0
 
     def get_efficiencies(self, load: float):

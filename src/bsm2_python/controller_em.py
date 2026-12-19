@@ -100,7 +100,7 @@ class ControllerEM(Controller):
         )
 
         temperature_deficit = max(heat_net.lower_threshold - temperature_after_chps, 0)
-        self.calculate_load_boilers(temperature_deficit, heat_net, boilers, biogas_storage_after_chps)
+        self.calculate_load_boilers(temperature_deficit, heat_net, boilers, biogas_storage_after_chps, time_diff)
 
         temperature_surplus = max(temperature_after_chps - heat_net.upper_threshold, 0)
         self.calculate_load_cooler(temperature_surplus, heat_net, cooler)
@@ -112,7 +112,7 @@ class ControllerEM(Controller):
             biogas_storage_after_chps, 0, biogas_consumption_boiler, time_diff
         )
         # calculate load of flare depending on biogas storage fill level and useage
-        self.calculate_load_flare(biogas_storage.max_vol, biogas_storage_after_boilers, flare)
+        self.calculate_load_flare(biogas_storage.max_vol, biogas_storage_after_boilers, flare, time_diff)
 
     @staticmethod
     def calculate_load_chps(chps: list[CHP], biogas_storage: BiogasStorage):
@@ -195,7 +195,12 @@ class ControllerEM(Controller):
         return biogas_storage_vol_prog
 
     def calculate_load_boilers(
-        self, temperature_deficit: float, heat_net: HeatNet, boilers: list[Boiler], biogas_storage_fill_level: float
+        self,
+        temperature_deficit: float,
+        heat_net: HeatNet,
+        boilers: list[Boiler],
+        biogas_storage_fill_level: float,
+        time_diff: float = 1.0,
     ):
         """Calculate the load of the boilers.
 
@@ -210,11 +215,18 @@ class ControllerEM(Controller):
         biogas_storage_fill_level : float
             Fill level of biogas storage after supplying biogas for the
             chps and using receiving biogas from the fermenter [Nm³].
+        time_diff : float, optional
+            Length of current timestep [h]. Default is 1.0.
         """
 
         heat_demand = temperature_deficit * heat_net.mass_flow * (heat_net.cp / 3600)
         for boiler in boilers:
-            max_load_possible = min(biogas_storage_fill_level * self.biogas.h_u / boiler.max_gas_power_uptake, 1.0)
+            if time_diff > 0.0 and boiler.max_gas_power_uptake > 0.0:
+                max_load_possible = min(
+                    biogas_storage_fill_level * self.biogas.h_u / (boiler.max_gas_power_uptake * time_diff), 1.0
+                )
+            else:
+                max_load_possible = 0.0
             load = boiler.calculate_load(heat_demand)
             current_load = boiler.load
             # only check changes from on to off/off to on
@@ -252,7 +264,12 @@ class ControllerEM(Controller):
         cooler.load = cooler.calculate_load(excess_heat)
 
     @staticmethod
-    def calculate_load_flare(biogas_storeage_max_vol: float, biogas_storage_vol_prog: float, flare: Flare):
+    def calculate_load_flare(
+        biogas_storeage_max_vol: float,
+        biogas_storage_vol_prog: float,
+        flare: Flare,
+        time_diff: float = 1.0,
+    ):
         """Calculate the load of the flare.
 
         Calculate fill level of biogas storage at end of current timestep,
@@ -266,10 +283,12 @@ class ControllerEM(Controller):
             Prognosis of fill level of biogas storage at end of current timestep [Nm³].
         flare : Flare
             Flare object.
+        time_diff : float, optional
+            Length of current timestep [h]. Default is 1.0.
         """
 
         flare_threshold = flare.threshold * biogas_storeage_max_vol
-        if biogas_storage_vol_prog >= flare_threshold:
-            flare.load = flare.calculate_load(biogas_storage_vol_prog - flare_threshold)
+        if biogas_storage_vol_prog >= flare_threshold and time_diff > 0.0:
+            flare.load = flare.calculate_load((biogas_storage_vol_prog - flare_threshold) / time_diff)
         else:
             flare.load = 0.0

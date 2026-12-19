@@ -76,11 +76,14 @@ class Fermenter:
             - n2_frac: Gas fraction of nitrogen.
         """
 
-        ch4_frac = self.p_ch4 / self.p_gas
-        co2_frac = self.p_co2 / self.p_gas
-        h2_frac = self.p_h2 / self.p_gas
-        h2o_frac = 0 / self.p_gas
-        n2_frac = 0 / self.p_gas
+        p_dry = self.p_ch4 + self.p_co2 + self.p_h2
+        if p_dry <= 0.0:
+            return np.zeros(5)
+        ch4_frac = self.p_ch4 / p_dry
+        co2_frac = self.p_co2 / p_dry
+        h2_frac = self.p_h2 / p_dry
+        h2o_frac = 0.0
+        n2_frac = 0.0
         return np.array([ch4_frac, co2_frac, h2_frac, h2o_frac, n2_frac])
 
     def set_composition(self, gas_parameters: np.ndarray):
@@ -98,9 +101,9 @@ class Fermenter:
         """
 
         self.p_gas = gas_parameters[3]
-        self.p_h2 = gas_parameters[0] / self.p_gas
-        self.p_ch4 = gas_parameters[1] / self.p_gas
-        self.p_co2 = gas_parameters[2] / self.p_gas
+        self.p_h2 = gas_parameters[0]
+        self.p_ch4 = gas_parameters[1]
+        self.p_co2 = gas_parameters[2]
 
     def get_lower_heating_value(self):
         """Returns the lower heating value of the gas.
