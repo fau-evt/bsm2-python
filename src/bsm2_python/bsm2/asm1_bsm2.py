@@ -228,14 +228,19 @@ def carbonaddition(y_in, carb, csourceconc):
         SD1, SD2, SD3, XD4, XD5]
     """
 
-    y_in[SI] = (y_in[SI] * y_in[Q]) / (carb + y_in[Q])
-    y_in[SS] = (y_in[SS] * y_in[Q] + csourceconc * carb) / (carb + y_in[Q])
-    y_in[3:14] = (y_in[3:14] * y_in[Q]) / (carb + y_in[Q])
-    # Temperature stays the same
-    y_in[16:21] = (y_in[16:21] * y_in[Q]) / (carb + y_in[Q])
-    y_in[Q] += carb
+    y_out = y_in.copy()
+    total_q = carb + y_in[Q]
+    if total_q > 0.0:
+        y_out[SI] = (y_in[SI] * y_in[Q]) / total_q
+        y_out[SS] = (y_in[SS] * y_in[Q] + csourceconc * carb) / total_q
+        y_out[2:14] = (y_in[2:14] * y_in[Q]) / total_q
+        # Temperature stays the same
+        y_out[16:21] = (y_in[16:21] * y_in[Q]) / total_q
+        y_out[Q] = total_q
+    else:
+        y_out[:] = 0.0
 
-    return y_in
+    return y_out
 
 
 class ASM1Reactor(Module):
@@ -343,7 +348,7 @@ class ASM1Reactor(Module):
             y_out[TEMP] = y_in[TEMP]
 
         if not self.activate:
-            y_out[16:20] = 0.0
+            y_out[16:21] = 0.0
 
         self.y0 = y_out  # initial integration values for next integration
 

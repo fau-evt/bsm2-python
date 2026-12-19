@@ -79,11 +79,11 @@ class Dewatering(Module):
             + self.dw_par[6] * ydw_in[XP]
         )
 
-        dewater_factor = self.dw_par[0] * 10000 / tssin
-        qu_factor = self.dw_par[1] / (100 * dewater_factor)
-        reject_factor = (1 - self.dw_par[1] / 100) / (1 - qu_factor)
+        dewater_factor = self.dw_par[0] * 10000 / tssin if tssin > 0 else 0.0
 
         if dewater_factor > 1:
+            qu_factor = self.dw_par[1] / (100 * dewater_factor)
+            reject_factor = (1 - self.dw_par[1] / 100) / (1 - qu_factor)
             # sludge
             ydw_s[:] = ydw_in[:]
             ydw_s[XI] = ydw_in[XI] * dewater_factor

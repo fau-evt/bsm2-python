@@ -112,7 +112,7 @@ class PrimaryClarifier(Module):
 
     def __init__(self, volume, yp0, p_par, asm1par, x_vector, tempmodel, activate):
         self.volume = volume
-        self.yp0 = yp0
+        self.yp0 = np.copy(yp0)
         self.p_par = p_par
         self.asm1par = asm1par
         self.x_vector = x_vector
@@ -175,16 +175,16 @@ class PrimaryClarifier(Module):
 
         yp_int = ode[1]
 
-        self.yp0 = yp_int
+        self.yp0 = yp_int.copy()
 
         qu = self.p_par[3] * yp_in[Q]  # underflow from primary clarifier
-        e = yp_in[Q] / qu  # thickening factor
+        e = yp_in[Q] / qu if qu > 0.0 else 0.0  # thickening factor
         tt = self.volume / (yp_int[Q] + 0.001)  # hydraulic retention time
 
         # Total COD removal efficiency in primary clarifier nCOD
         ncod = self.p_par[0] * (2.88 * self.p_par[1] - 0.118) * (1.45 + 6.15 * np.log(tt * 24 * 60))
         # nX is removal efficiency of particulate COD in %, since assumption that soluble COD is not removed
-        nx = ncod / self.p_par[1]
+        nx = ncod / self.p_par[1] if qu > 0.0 and self.p_par[1] > 0.0 else 0.0
         nx = max(0, min(100, nx))  # nX is between 0 and 100
 
         ff = 1 - self.x_vector * nx / 100
@@ -231,11 +231,11 @@ class PrimaryClarifier(Module):
 
         # TSS output internal
         yp_internal[TSS] = (
-            self.asm1par[19] * yp_in[XI]
-            + self.asm1par[20] * yp_in[XS]
-            + self.asm1par[21] * yp_in[XBH]
-            + self.asm1par[22] * yp_in[XBA]
-            + self.asm1par[23] * yp_in[XP]
+            self.asm1par[19] * yp_int[XI]
+            + self.asm1par[20] * yp_int[XS]
+            + self.asm1par[21] * yp_int[XBH]
+            + self.asm1par[22] * yp_int[XBA]
+            + self.asm1par[23] * yp_int[XP]
         )
 
         # Flow rates

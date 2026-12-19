@@ -305,25 +305,42 @@ class PlantPerformance:
         y_bp_as_aq = self.advanced_quantities(y_as_bp_c_eff, ('kjeldahlN', 'totalN', 'COD', 'BOD5', 'X_TSS'))
 
         qe = ys_of[:, Q] + y_plant_bp[:, Q] + y_as_bp_c_eff[:, Q]
-        tsse = (
+        qe_nz = qe != 0
+        zeros = np.zeros(qe.shape, dtype=float)
+        tsse = np.divide(
             ys_of[:, TSS] * ys_of[:, Q]
             + y_plant_bp[:, TSS] * y_plant_bp[:, Q]
-            + y_as_bp_c_eff[:, TSS] * y_as_bp_c_eff[:, Q]
-        ) / qe
-        cod = (
-            y_out5_aq[:, 2] * ys_of[:, Q] + y_p_bp_aq[:, 2] * y_plant_bp[:, Q] + y_bp_as_aq[:, 2] * y_as_bp_c_eff[:, Q]
-        ) / qe
-        nkje = (
-            y_out5_aq[:, 0] * ys_of[:, Q] + y_p_bp_aq[:, 0] * y_plant_bp[:, Q] + y_bp_as_aq[:, 0] * y_as_bp_c_eff[:, Q]
-        ) / qe
-        snoe = (
+            + y_as_bp_c_eff[:, TSS] * y_as_bp_c_eff[:, Q],
+            qe,
+            out=zeros.copy(),
+            where=qe_nz,
+        )
+        cod = np.divide(
+            y_out5_aq[:, 2] * ys_of[:, Q] + y_p_bp_aq[:, 2] * y_plant_bp[:, Q] + y_bp_as_aq[:, 2] * y_as_bp_c_eff[:, Q],
+            qe,
+            out=zeros.copy(),
+            where=qe_nz,
+        )
+        nkje = np.divide(
+            y_out5_aq[:, 0] * ys_of[:, Q] + y_p_bp_aq[:, 0] * y_plant_bp[:, Q] + y_bp_as_aq[:, 0] * y_as_bp_c_eff[:, Q],
+            qe,
+            out=zeros.copy(),
+            where=qe_nz,
+        )
+        snoe = np.divide(
             ys_of[:, SNO] * ys_of[:, Q]
             + y_plant_bp[:, SNO] * y_plant_bp[:, Q]
-            + y_as_bp_c_eff[:, SNO] * y_as_bp_c_eff[:, Q]
-        ) / qe
-        bod5e = (
-            y_out5_aq[:, 3] * ys_of[:, Q] + y_p_bp_aq[:, 3] * y_plant_bp[:, Q] + y_bp_as_aq[:, 3] * y_as_bp_c_eff[:, Q]
-        ) / qe
+            + y_as_bp_c_eff[:, SNO] * y_as_bp_c_eff[:, Q],
+            qe,
+            out=zeros.copy(),
+            where=qe_nz,
+        )
+        bod5e = np.divide(
+            y_out5_aq[:, 3] * ys_of[:, Q] + y_p_bp_aq[:, 3] * y_plant_bp[:, Q] + y_bp_as_aq[:, 3] * y_as_bp_c_eff[:, Q],
+            qe,
+            out=zeros.copy(),
+            where=qe_nz,
+        )
 
         eqi = (
             (
@@ -549,13 +566,16 @@ class PlantPerformance:
             Total gas flow rate of the anaerobic digester [m³ ⋅ d⁻¹].
         """
 
-        r = 0.0831  # kJ/(mol*K)
+        r = adm1init.R  # dm^3*bar/(mol*K)
         yd_out = self._reshape_if_1d(yd_out)
-        # bar/bar * bar * g/mol / (kJ/mol) * m^3/d = kg/d
-        ch4 = yd_out[:, 47] / yd_out[:, 49] * p_atm * 16 / (r * t_op) * yd_out[:, 50]
-        h2 = yd_out[:, 46] / yd_out[:, 49] * p_atm * 2 / (r * t_op) * yd_out[:, 50]
-        co2 = yd_out[:, 48] / yd_out[:, 49] * p_atm * 44 / (r * t_op) * yd_out[:, 50]
+        p_gas = yd_out[:, 49]
+        p_gas_nz = p_gas != 0
+        zeros = np.zeros(p_gas.shape, dtype=float)
         q_gas = yd_out[:, 50]
+        # bar/bar * bar * (g/mol) / (dm^3*bar/(mol*K) * K) * m^3/d = kg/d
+        ch4 = np.divide(yd_out[:, 47], p_gas, out=zeros.copy(), where=p_gas_nz) * (p_atm * 16 / (r * t_op) * q_gas)
+        h2 = np.divide(yd_out[:, 46], p_gas, out=zeros.copy(), where=p_gas_nz) * (p_atm * 2 / (r * t_op) * q_gas)
+        co2 = np.divide(yd_out[:, 48], p_gas, out=zeros.copy(), where=p_gas_nz) * (p_atm * 44 / (r * t_op) * q_gas)
         ch4 = self._reshape_if_1_element(ch4)
         h2 = self._reshape_if_1_element(h2)
         co2 = self._reshape_if_1_element(co2)
@@ -589,7 +609,7 @@ class PlantPerformance:
         heat_demand = flow / 86400 * rho * cp * t  # m^3/d / s/d * kg/m^3 * kJ/kg*K * K = kW
         return heat_demand
 
-    def get_t_op(self, heat, yd_in, yd_out, vol_fermenter):
+    def get_t_op(self, heat, yd_in, yd_out, vol_fermenter, timestep=1.0):
         """Calculates the operating temperature of the anaerobic digestor reactor based on the heat input.
 
         Parameters
@@ -614,6 +634,8 @@ class PlantPerformance:
             p_gas_h2, p_gas_ch4, p_gas_co2, P_gas, q_gas]
         vol_fermenter : float
             Volume of the anaerobic digester [m³].
+        timestep : float (optional)
+            Time step over which the heat balance is integrated [d]. Defaults to `1.0`.
 
         Returns
         -------
@@ -622,16 +644,19 @@ class PlantPerformance:
         """
 
         yd_in = self._reshape_if_1d(yd_in)
-        # kJ/(m^3*K) * m^3 * K = kW
-        cp_fermenter = 4.2  # kJ/(m^3*K)
-        temp_fermenter = 35  # old_temp
+        yd_out = self._reshape_if_1d(yd_out)
+        q_d_idx = 26  # ADM1 flow Q_D [m^3/d]
+        t_d_idx = 27  # ADM1 temperature T_D [degC]
+        cp_fermenter = H2O.rho_l * H2O.cp_l  # kJ/(m^3*K)
+        temp_fermenter = 35.0  # old_temp [degC]
         heat_fermenter = temp_fermenter * vol_fermenter * cp_fermenter  # kJ
-        heat_outflow = temp_fermenter * yd_out[Q] * cp_fermenter  # kJ
-        heat_inflow = heat  # kJ
-        current_heat = heat_fermenter + heat_inflow - heat_outflow  # kJ
-        t_op = current_heat / (vol_fermenter * cp_fermenter)
+        heat_inflow_sludge = yd_in[:, t_d_idx] * yd_in[:, q_d_idx] * cp_fermenter * timestep  # kJ
+        heat_outflow = temp_fermenter * yd_out[:, q_d_idx] * cp_fermenter * timestep  # kJ
+        heat_inflow = heat * 86400.0 * timestep  # kW * s/d * d = kJ
+        current_heat = heat_fermenter + heat_inflow + heat_inflow_sludge - heat_outflow  # kJ
+        t_op = current_heat / (vol_fermenter * cp_fermenter) + 273.15
 
-        return t_op
+        return self._reshape_if_1_element(t_op)
 
     @staticmethod
     def oci(pe, ae, me, tss, cm, he, mp):

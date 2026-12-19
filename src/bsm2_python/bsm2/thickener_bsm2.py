@@ -75,15 +75,11 @@ class Thickener(Module):
             + self.t_par[5] * yt_in[5]
             + self.t_par[6] * yt_in[6]
         )
-        try:
-            thickener_factor = self.t_par[0] * 10000 / tssin
-            qu_factor = self.t_par[1] / (100 * thickener_factor)
-        except Exception:
-            thickener_factor = 0
-            qu_factor = 0
-        thinning_factor = (1 - self.t_par[1] / 100) / (1 - qu_factor)
+        thickener_factor = self.t_par[0] * 10000 / tssin if tssin > 0 else 0.0
 
         if thickener_factor > 1:
+            qu_factor = self.t_par[1] / (100 * thickener_factor)
+            thinning_factor = (1 - self.t_par[1] / 100) / (1 - qu_factor)
             # underflow
             yt_uf[:] = yt_in[:]
             yt_uf[XI] = yt_in[XI] * thickener_factor

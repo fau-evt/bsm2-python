@@ -64,7 +64,7 @@ class Evaluation:
             units = ['-'] * len(column_names)
         elif units is not None and not isinstance(units, list):
             units = [units] * len(column_names)
-        elif len(units) <= len(column_names):
+        elif len(units) < len(column_names):
             units = [units[0]] * len(column_names)
         new_data_object = DataObject(name, column_names, units, export=export, plot=plot)
         self.data_objects.append(new_data_object)

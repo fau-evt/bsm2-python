@@ -46,9 +46,14 @@ class Combiner(Module):
             start_idx = 0
 
         for i in range(start_idx, len(args)):
-            out[0:14] = (out[0:14] * out[14] + args[i][0:14] * args[i][14]) / (out[14] + args[i][14])
-            out[15:21] = (out[15:21] * out[14] + args[i][15:21] * args[i][14]) / (out[14] + args[i][14])
-            out[14] += args[i][14]
+            total_q = out[14] + args[i][14]
+            if total_q != 0.0:
+                out[0:14] = (out[0:14] * out[14] + args[i][0:14] * args[i][14]) / total_q
+                out[15:21] = (out[15:21] * out[14] + args[i][15:21] * args[i][14]) / total_q
+            else:
+                out[0:14] = 0.0
+                out[15:21] = 0.0
+            out[14] = total_q
         return out
 
 
@@ -114,8 +119,12 @@ class Splitter(Module):
                     err = 'splitratio[0] and splitratio[1] must be 0 for type 2 splitter'
                     raise ValueError(err)
                 splitratio = (qthreshold, in1[14] - qthreshold) if in1[14] >= qthreshold else (in1[14], 0)
+            total_ratio = sum(splitratio)
+            if total_ratio == 0.0:
+                err = 'Sum of split ratios must be positive.'
+                raise ValueError(err)
             for i, _ in enumerate(splitratio):
-                actual_splitratio = splitratio[i] / sum(splitratio)
+                actual_splitratio = splitratio[i] / total_ratio
                 out = np.zeros(21)
                 out[14] = in1[14] * actual_splitratio
                 if out[14] >= 0:  # if there is a physical flow, out is calculated. Otherwise, throw an error
@@ -170,6 +179,7 @@ def reduce_asm1(asm1_arr, reduce_to=('SI', 'SS', 'XI', 'XS', 'XBH', 'SNH', 'SND'
         'XD5',
     )
     # raise error if asm1_arr is not of shape (:,21)
+    is_1d = False
     if len(asm1_arr.shape) == 1:
         is_1d = True
         asm1_arr = np.expand_dims(asm1_arr, axis=0)
@@ -239,6 +249,7 @@ def expand_asm1(
         'XD5',
     )
     # raise error if red_arr is not of shape (:,len(red_components))
+    is_1d = False
     if len(red_arr.shape) == 1:
         is_1d = True
         red_arr = np.expand_dims(red_arr, axis=0)
