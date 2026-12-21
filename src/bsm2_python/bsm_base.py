@@ -70,7 +70,7 @@ class BSMBase:
 
         if isinstance(timestep, int | float):
             self.simtime = np.arange(0, self.data_in[-1, 0], timestep, dtype=float)
-            self.timesteps = timestep * np.ones(len(self.simtime) - 1)
+            self.timesteps = timestep * np.ones(len(self.simtime))
         elif timestep is None:
             # calculate difference between each time step in data_in
             self.simtime = self.data_in[:, 0].flatten()
@@ -89,6 +89,7 @@ class BSMBase:
                 raise ValueError(err)
             self.endtime = endtime
             self.simtime = self.simtime[self.simtime <= endtime].flatten()
+            self.timesteps = self.timesteps[: len(self.simtime)]
         else:
             err = 'Endtime must be a number or None.\n \
                 Please provide a valid endtime.\n'
@@ -119,7 +120,6 @@ class BSMBase:
                 raise ValueError(err)
             starttime = self.simtime[np.argmin(np.abs(self.simtime - (self.simtime[-1] - evaltime)))]
             self.evaltime = np.array([starttime, self.simtime[-1]])
-            self.evaltime = np.array([evaltime, self.simtime[-1]])
         elif evaltime is None:
             # evaluate the last 5 days of the simulation
             last_days = 5
@@ -168,7 +168,7 @@ class BSMBase:
         """
         raise NotImplementedError('Child classes must implement the simulate() method.')
 
-    def _stabilize(self, check_vars: list[str], atol: float = 1e-3):
+    def _stabilize(self, check_vars: list[str], atol: float = 1e-3, max_iter: int = 1000):
         """Stabilizes the plant.
 
         Parameters
@@ -179,6 +179,9 @@ class BSMBase:
         atol : float (optional)
             Absolute tolerance for the stabilization. <br>
             Default is 1e-3.
+        max_iter : int (optional)
+            Maximum number of stabilization iterations. <br>
+            Default is 1000.
 
         Returns
         -------
@@ -190,7 +193,7 @@ class BSMBase:
         stable = False
         i = 0
         s = 0  # index of the timestep to call repeatedly until stabilization
-        while not stable:
+        while not stable and i < max_iter:
             i += 1
             logger.debug('Stabilizing iteration %s', i)
             self.step(s)
@@ -199,8 +202,11 @@ class BSMBase:
             if np.isclose(new_check_vars, old_check_vars, atol=atol).all():
                 stable = True
             old_check_vars = new_check_vars
-        logger.info('Stabilized after %s iterations\n', i)
-        self.stabilized = True
+        if stable:
+            logger.info('Stabilized after %s iterations\n', i)
+        else:
+            logger.warning('Did not stabilize after %s iterations\n', i)
+        self.stabilized = stable
         return stable
 
     @staticmethod

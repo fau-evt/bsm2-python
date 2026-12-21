@@ -245,46 +245,12 @@ class BSM2CustomLayout(BSMBase):
         ) = self._create_copies(self.y_in[0], 28)
 
         self.qintr = custominit.INT_RECIRC
-        self.yint_recirc[14] = self.qintr
+        self.yint_recirc[Q] = self.qintr
+        self.ysett_ext_recirc[Q] = custominit.QR
 
         self.yst_vol = 0  # does not exist, but necessary for performance.tss_mass_bsm2 function
         self.yst_out = np.zeros(21)  # does not exist, but necessary for performance.tss_mass_bsm2 function
         self.y_out5 = np.zeros(21)  # does not exist, but necessary for performance.tss_mass_bsm2 function
-
-        # variables for data collection
-        self.y_in_all = np.zeros((len(self.simtime), 21))
-        self.y_eff_all = np.zeros((len(self.simtime), 21))
-        self.prim_clar_in_all = np.zeros((len(self.simtime), 21))
-        self.feed_settler_all = np.zeros((len(self.simtime), 21))
-        self.sludge_all = np.zeros((len(self.simtime), 21))
-
-        self.yas_r1_out_all = np.zeros((len(self.simtime), 21))
-        self.yas_r2_out_all = np.zeros((len(self.simtime), 21))
-        self.yas_r3_out_all = np.zeros((len(self.simtime), 21))
-        self.yas_r4_out_all = np.zeros((len(self.simtime), 21))
-        self.ysett_ext_recirc_all = np.zeros((len(self.simtime), 21))
-        self.ysett_waste_all = np.zeros((len(self.simtime), 21))
-        self.ysett_of_all = np.zeros((len(self.simtime), 21))
-        self.ysett_tss_internal_all = np.zeros((len(self.simtime), settler1dinit.LAYER[1]))
-        self.yprim_clar_uf_all = np.zeros((len(self.simtime), 21))
-        self.yprim_clar_of_all = np.zeros((len(self.simtime), 21))
-        self.yprim_clar_internal_all = np.zeros((len(self.simtime), 21))
-        self.yprim_thic_uf_all = np.zeros((len(self.simtime), 21))
-        self.yprim_thic_of_all = np.zeros((len(self.simtime), 21))
-        self.ywaste_thic_uf_all = np.zeros((len(self.simtime), 21))
-        self.ywaste_thic_of_all = np.zeros((len(self.simtime), 21))
-        self.ysec_thic_uf_all = np.zeros((len(self.simtime), 21))
-        self.ysec_thic_of_all = np.zeros((len(self.simtime), 21))
-        self.yad_out2_all = np.zeros((len(self.simtime), 21))
-        self.yad_out_all = np.zeros((len(self.simtime), 51))
-        self.yprim_centr_uf_all = np.zeros((len(self.simtime), 21))
-        self.yprim_centr_of_all = np.zeros((len(self.simtime), 21))
-        self.ywaste_centr_uf_all = np.zeros((len(self.simtime), 21))
-        self.ywaste_centr_of_all = np.zeros((len(self.simtime), 21))
-        self.ydw_centr_uf_all = np.zeros((len(self.simtime), 21))
-        self.ydw_centr_of_all = np.zeros((len(self.simtime), 21))
-        self.ysl_drying_uf_all = np.zeros((len(self.simtime), 21))
-        self.ysl_drying_of_all = np.zeros((len(self.simtime), 21))
 
         # evaluation object
         self.performance = PlantPerformance(pp_init.PP_PAR)
@@ -300,12 +266,6 @@ class BSM2CustomLayout(BSMBase):
         self.pe = 0
         self.me = 0
         self.heat_demand = 0
-        self.iqi_all = np.zeros(len(self.simtime))
-        self.eqi_all = np.zeros(len(self.simtime))
-        self.oci_all = np.zeros(len(self.simtime))
-        self.perf_factors_all = np.zeros((len(self.simtime), 12))
-        self.violation_all = np.zeros(len(self.simtime))
-        self.adv_quants_eff_all = np.zeros((len(self.simtime), 7))
 
         # dissolved oxygen (DO) control
         num_sen = 1
@@ -318,6 +278,7 @@ class BSM2CustomLayout(BSMBase):
         den_act4 = [aerationcontrolinit.T_KLA4**2, 2 * aerationcontrolinit.T_KLA4, 1]
         self.kla4_actuator = Actuator(num_act, den_act4)
 
+        rng_mode = 2  # random number generator mode
         if use_noise == 0:
             self.noise_so4 = np.zeros(2)
             self.noise_timestep = np.array((0, self.endtime)).flatten()
@@ -337,30 +298,72 @@ class BSM2CustomLayout(BSMBase):
             self.noise_so4 = noise_data[:, 1].flatten()
             self.noise_timestep = noise_data[:, 0].flatten()
             del noise_data
+        elif use_noise != rng_mode:
+            err = 'use_noise has to be 0, 1 or 2'
+            raise ValueError(err)
 
-        if timestep is None:
-            # calculate difference between each time step in data_in
+        if timestep is None and use_noise == 1:
             self.simtime = self.noise_timestep
             self.timesteps = np.diff(
                 self.noise_timestep, append=(2 * self.noise_timestep[-1,] - self.noise_timestep[-2,])
             )
-        else:
+        elif timestep is not None:
             self.simtime = np.arange(0, self.data_in[-1, 0], timestep)
             self.timesteps = timestep * np.ones(len(self.simtime))
 
         self.simtime = self.simtime[self.simtime <= self.endtime]
+        self.timesteps = self.timesteps[: len(self.simtime)]
+        self.eval_idx = np.array(
+            [np.where(self.simtime <= self.evaltime[0])[0][-1], np.where(self.simtime <= self.evaltime[1])[0][-1]]
+        )
 
-        rng_mode = 2  # random number generator mode
-        if use_noise in {0, 1}:
-            pass
-        elif use_noise == rng_mode:
-            np.random.seed(noise_seed)
-            # create random noise array with mean 0 and variance 1
-            self.noise_so4 = np.random.normal(0, 1, len(self.simtime)).flatten()
+        if use_noise == rng_mode:
+            rng = np.random.default_rng(noise_seed)
+            self.noise_so4 = rng.normal(0, 1, len(self.simtime)).flatten()
             self.noise_timestep = self.simtime
-        else:
-            err = 'use_noise has to be 0, 1 or 2'
-            raise ValueError(err)
+
+        n_steps = len(self.simtime)
+        # variables for data collection
+        self.y_in_all = np.zeros((n_steps, 21))
+        self.y_eff_all = np.zeros((n_steps, 21))
+        self.prim_clar_in_all = np.zeros((n_steps, 21))
+        self.feed_settler_all = np.zeros((n_steps, 21))
+        self.sludge_all = np.zeros((n_steps, 21))
+
+        self.yas_r1_out_all = np.zeros((n_steps, 21))
+        self.yas_r2_out_all = np.zeros((n_steps, 21))
+        self.yas_r3_out_all = np.zeros((n_steps, 21))
+        self.yas_r4_out_all = np.zeros((n_steps, 21))
+        self.ysett_ext_recirc_all = np.zeros((n_steps, 21))
+        self.ysett_waste_all = np.zeros((n_steps, 21))
+        self.ysett_of_all = np.zeros((n_steps, 21))
+        self.ysett_tss_internal_all = np.zeros((n_steps, settler1dinit.LAYER[1]))
+        self.yprim_clar_uf_all = np.zeros((n_steps, 21))
+        self.yprim_clar_of_all = np.zeros((n_steps, 21))
+        self.yprim_clar_internal_all = np.zeros((n_steps, 21))
+        self.yprim_thic_uf_all = np.zeros((n_steps, 21))
+        self.yprim_thic_of_all = np.zeros((n_steps, 21))
+        self.ywaste_thic_uf_all = np.zeros((n_steps, 21))
+        self.ywaste_thic_of_all = np.zeros((n_steps, 21))
+        self.ysec_thic_uf_all = np.zeros((n_steps, 21))
+        self.ysec_thic_of_all = np.zeros((n_steps, 21))
+        self.yad_out2_all = np.zeros((n_steps, 21))
+        self.yad_out_all = np.zeros((n_steps, 51))
+        self.yprim_centr_uf_all = np.zeros((n_steps, 21))
+        self.yprim_centr_of_all = np.zeros((n_steps, 21))
+        self.ywaste_centr_uf_all = np.zeros((n_steps, 21))
+        self.ywaste_centr_of_all = np.zeros((n_steps, 21))
+        self.ydw_centr_uf_all = np.zeros((n_steps, 21))
+        self.ydw_centr_of_all = np.zeros((n_steps, 21))
+        self.ysl_drying_uf_all = np.zeros((n_steps, 21))
+        self.ysl_drying_of_all = np.zeros((n_steps, 21))
+
+        self.iqi_all = np.zeros(n_steps)
+        self.eqi_all = np.zeros(n_steps)
+        self.oci_all = np.zeros(n_steps)
+        self.perf_factors_all = np.zeros((n_steps, 12))
+        self.violation_all = np.zeros(n_steps)
+        self.adv_quants_eff_all = np.zeros((n_steps, 7))
 
         self.data_time = self.data_in[:, 0]
         # self.simtime = np.arange(0, self.endtime, self.timestep)
@@ -417,11 +420,13 @@ class BSM2CustomLayout(BSMBase):
 
         yas_in = self.combiner_ext_recirc.output(self.yprim_clar_of, self.ysett_ext_recirc)
         self.yas_r1_out = self.asm1_reactor1.output(stepsize, step, yas_in)
+        q_int = max(float(self.qintr), 0.0)
+        self.yint_recirc[Q] = q_int
         yas_r2_in = self.combiner_int_recirc.output(self.yas_r1_out, self.yint_recirc)
         self.yas_r2_out = self.asm1_reactor2.output(stepsize, step, yas_r2_in)
         self.yas_r3_out = self.asm1_reactor3.output(stepsize, step, self.yas_r2_out)
         yas_r3_pass, self.yint_recirc = self.splitter_int_recirc.output(
-            self.yas_r3_out, (max(self.yas_r3_out[14] - self.qintr, 0.0), float(self.qintr))
+            self.yas_r3_out, (max(self.yas_r3_out[Q] - q_int, 0.0), q_int)
         )
         self.yas_r4_out = self.asm1_reactor4.output(stepsize, step, yas_r3_pass)
 
@@ -471,17 +476,17 @@ class BSM2CustomLayout(BSMBase):
         self.ae = self.performance.aerationenergy_step(self.klas, vol[0:4], sosat)
         flows = np.array(
             [
-                self.qintr,
-                custominit.QR,
-                custominit.QW,
-                self.yprim_clar_uf[14],
-                self.yprim_thic_uf[14],
-                self.ywaste_thic_uf[14],
-                self.ysec_thic_uf[14],
-                self.yprim_centr_uf[14],
-                self.ywaste_centr_uf[14],
-                self.ydw_centr_uf[14],
-                self.ysl_drying_uf[14],
+                self.yint_recirc[Q],
+                self.ysett_ext_recirc[Q],
+                self.ysett_waste[Q],
+                self.yprim_clar_uf[Q],
+                self.yprim_thic_uf[Q],
+                self.ywaste_thic_uf[Q],
+                self.ysec_thic_uf[Q],
+                self.yprim_centr_uf[Q],
+                self.ywaste_centr_uf[Q],
+                self.ydw_centr_uf[Q],
+                self.ysl_drying_uf[Q],
             ]
         )
         self.pe = self.performance.pumpingenergy_step(flows, custominit.PP_PAR[10:21])
@@ -497,7 +502,7 @@ class BSM2CustomLayout(BSMBase):
             self.yas_r4_out,
             self.y_out5,
             self.ysett_tss_internal,
-            self.yad_out,
+            self.yad_out2,
             self.yst_out,
             self.yst_vol,
         )
@@ -577,7 +582,7 @@ class BSM2CustomLayout(BSMBase):
         self.ysl_drying_uf_all[i] = self.ysl_drying_uf
         self.ysl_drying_of_all[i] = self.ysl_drying_of
 
-    def stabilize(self, atol: float = 1e-3):
+    def stabilize(self, atol: float = 1e-3, max_iter: int = 1000):
         """Stabilizes the plant.
 
         Parameters
@@ -585,6 +590,9 @@ class BSM2CustomLayout(BSMBase):
         atol : float (optional)
             Absolute tolerance for the stabilization. <br>
             Default is 1e-3.
+        max_iter : int (optional)
+            Maximum number of stabilization iterations. <br>
+            Default is 1000.
 
         Returns
         -------
@@ -598,15 +606,11 @@ class BSM2CustomLayout(BSMBase):
             'yas_r3_out',
             'yas_r4_out',
             'ysl_drying_uf',
-            'yas_r1_out',
-            'yas_r2_out',
-            'yas_r3_out',
-            'yas_r4_out',
             'ysett_of',
             'yprim_clar_uf',
             'yrecirc_water',
         ]
-        stable = super()._stabilize(check_vars=check_vars, atol=atol)
+        stable = super()._stabilize(check_vars=check_vars, atol=atol, max_iter=max_iter)
         return stable
 
     def simulate(self, *, plot=True, export=True):
@@ -718,10 +722,11 @@ class BSM2CustomLayout(BSMBase):
                 raise ValueError(err)
         comps = [comp_dict[c] for c in comp]
 
+        eval_timesteps = self.timesteps[self.eval_idx[0] : self.eval_idx[1]]
         violations = {}
         for i in range(len(comp)):
             comp_eff = self.y_eff_all[self.eval_idx[0] : self.eval_idx[1], comps[i]]
-            violations[comp[i]] = np.sum(self.performance.violation_step(comp_eff, lim[i])) / 60 / 24
+            violations[comp[i]] = np.sum(self.performance.violation_step(comp_eff, lim[i]) * eval_timesteps)
         return violations
 
     def get_final_performance(self):

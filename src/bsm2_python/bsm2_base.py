@@ -225,41 +225,7 @@ class BSM2Base(BSMBase):
         # --8<-- [end:step_5]
 
         # --8<-- [start:step_6]
-        self.y_in_all = np.zeros((len(self.simtime), 21))
-        self.y_eff_all = np.zeros((len(self.simtime), 21))
-        self.y_in_bp_all = np.zeros((len(self.simtime), 21))
-        self.to_primary_all = np.zeros((len(self.simtime), 21))
-        self.prim_in_all = np.zeros((len(self.simtime), 21))
-        self.qpass_plant_all = np.zeros((len(self.simtime), 21))
-        self.qpassplant_to_as_all = np.zeros((len(self.simtime), 21))
-        self.qpassAS_all = np.zeros((len(self.simtime), 21))
-        self.to_as_all = np.zeros((len(self.simtime), 21))
-        self.feed_settler_all = np.zeros((len(self.simtime), 21))
-        self.qthick2AS_all = np.zeros((len(self.simtime), 21))
-        self.qthick2prim_all = np.zeros((len(self.simtime), 21))
-        self.qstorage2AS_all = np.zeros((len(self.simtime), 21))
-        self.qstorage2prim_all = np.zeros((len(self.simtime), 21))
-        self.sludge_all = np.zeros((len(self.simtime), 21))
-
-        self.y_out1_all = np.zeros((len(self.simtime), 21))
-        self.y_out2_all = np.zeros((len(self.simtime), 21))
-        self.y_out3_all = np.zeros((len(self.simtime), 21))
-        self.y_out4_all = np.zeros((len(self.simtime), 21))
-        self.y_out5_all = np.zeros((len(self.simtime), 21))
-        self.ys_r_all = np.zeros((len(self.simtime), 21))
-        self.ys_was_all = np.zeros((len(self.simtime), 21))
-        self.ys_of_all = np.zeros((len(self.simtime), 21))
-        self.ys_tss_internal_all = np.zeros((len(self.simtime), settler1dinit.LAYER[1]))
-        self.yp_uf_all = np.zeros((len(self.simtime), 21))
-        self.yp_of_all = np.zeros((len(self.simtime), 21))
-        self.yi_out2_all = np.zeros((len(self.simtime), 21))
-        self.yst_out_all = np.zeros((len(self.simtime), 21))
-        self.yst_vol_all = np.zeros((len(self.simtime), 2))
-        self.ydw_s_all = np.zeros((len(self.simtime), 21))
-        self.yt_uf_all = np.zeros((len(self.simtime), 21))
-        self.yp_internal_all = np.zeros((len(self.simtime), 21))
-        self.yd_out_all = np.zeros((len(self.simtime), 51))
-        self.yt_uf_all = np.zeros((len(self.simtime), 21))
+        self._init_result_arrays()
         # --8<-- [end:step_6]
 
         # --8<-- [start:step_7]
@@ -273,15 +239,58 @@ class BSM2Base(BSMBase):
         self.pe = 0
         self.me = 0
         self.heat_demand = 0
-        self.iqi_all = np.zeros(len(self.simtime))
-        self.eqi_all = np.zeros(len(self.simtime))
-        self.oci_all = np.zeros(len(self.simtime))
-        self.perf_factors_all = np.zeros((len(self.simtime), 12))
-        self.violation_all = np.zeros(len(self.simtime))
 
         self.qintr = asm1init.QINTR
-        self.y_out5_r[14] = self.qintr
+        self.y_out5_r[Q] = self.qintr
+        self.ys_r[Q] = asm1init.QR
+        self.yst_sp_p[Q] = 0.0
+        self.yt_sp_p[Q] = 0.0
+        self.yst_sp_as[Q] = 0.0
+        self.yt_sp_as[Q] = 0.0
         # --8<-- [end:step_7]
+
+    def _init_result_arrays(self):
+        """Allocates result history arrays sized to the current simulation timeline."""
+        n_steps = len(self.simtime)
+        self.y_in_all = np.zeros((n_steps, 21))
+        self.y_eff_all = np.zeros((n_steps, 21))
+        self.y_in_bp_all = np.zeros((n_steps, 21))
+        self.to_primary_all = np.zeros((n_steps, 21))
+        self.prim_in_all = np.zeros((n_steps, 21))
+        self.qpass_plant_all = np.zeros((n_steps, 21))
+        self.qpassplant_to_as_all = np.zeros((n_steps, 21))
+        self.qpassAS_all = np.zeros((n_steps, 21))
+        self.to_as_all = np.zeros((n_steps, 21))
+        self.feed_settler_all = np.zeros((n_steps, 21))
+        self.qthick2AS_all = np.zeros((n_steps, 21))
+        self.qthick2prim_all = np.zeros((n_steps, 21))
+        self.qstorage2AS_all = np.zeros((n_steps, 21))
+        self.qstorage2prim_all = np.zeros((n_steps, 21))
+        self.sludge_all = np.zeros((n_steps, 21))
+
+        self.y_out1_all = np.zeros((n_steps, 21))
+        self.y_out2_all = np.zeros((n_steps, 21))
+        self.y_out3_all = np.zeros((n_steps, 21))
+        self.y_out4_all = np.zeros((n_steps, 21))
+        self.y_out5_all = np.zeros((n_steps, 21))
+        self.ys_r_all = np.zeros((n_steps, 21))
+        self.ys_was_all = np.zeros((n_steps, 21))
+        self.ys_of_all = np.zeros((n_steps, 21))
+        self.ys_tss_internal_all = np.zeros((n_steps, settler1dinit.LAYER[1]))
+        self.yp_uf_all = np.zeros((n_steps, 21))
+        self.yp_of_all = np.zeros((n_steps, 21))
+        self.yi_out2_all = np.zeros((n_steps, 21))
+        self.yst_out_all = np.zeros((n_steps, 21))
+        self.yst_vol_all = np.zeros((n_steps, 2))
+        self.ydw_s_all = np.zeros((n_steps, 21))
+        self.yt_uf_all = np.zeros((n_steps, 21))
+        self.yp_internal_all = np.zeros((n_steps, 21))
+        self.yd_out_all = np.zeros((n_steps, 51))
+        self.iqi_all = np.zeros(n_steps)
+        self.eqi_all = np.zeros(n_steps)
+        self.oci_all = np.zeros(n_steps)
+        self.perf_factors_all = np.zeros((n_steps, 12))
+        self.violation_all = np.zeros(n_steps)
 
     # --8<-- [start:step_8]
     def step(self, i: int, *args, **kwargs):
@@ -321,6 +330,8 @@ class BSM2Base(BSMBase):
 
         # --8<-- [start:step_12]
         y_bp_as, y_as_bp_c_eff = self.bypass_reactor.output(y_c_as_bp, (1 - reginit.QBYPASSAS, reginit.QBYPASSAS))
+        q_int = max(float(self.qintr), 0.0)
+        self.y_out5_r[Q] = q_int
         y_in1 = self.combiner_reactor.output(self.ys_r, y_bp_as, self.yst_sp_as, self.yt_sp_as, self.y_out5_r)
         self.y_out1 = self.reactor1.output(stepsize, step, y_in1)
         self.y_out2 = self.reactor2.output(stepsize, step, self.y_out1)
@@ -328,7 +339,7 @@ class BSM2Base(BSMBase):
         self.y_out4 = self.reactor4.output(stepsize, step, self.y_out3)
         self.y_out5 = self.reactor5.output(stepsize, step, self.y_out4)
         ys_in, self.y_out5_r = self.splitter_reactor.output(
-            self.y_out5, (max(self.y_out5[14] - self.qintr, 0.0), float(self.qintr))
+            self.y_out5, (max(self.y_out5[Q] - q_int, 0.0), q_int)
         )
         self.ys_r, self.ys_was, self.ys_of, _, self.ys_tss_internal = self.settler.output(stepsize, step, ys_in)
         # --8<-- [end:step_12]
@@ -370,7 +381,9 @@ class BSM2Base(BSMBase):
         )
         sosat = np.array([asm1init.SOSAT1, asm1init.SOSAT2, asm1init.SOSAT3, asm1init.SOSAT4, asm1init.SOSAT5])
         self.ae = self.performance.aerationenergy_step(self.klas, vol[0:5], sosat)
-        flows = np.array([self.qintr, asm1init.QR, asm1init.QW, self.yp_uf[14], self.yt_uf[14], self.ydw_s[14]])
+        flows = np.array(
+            [self.y_out5_r[Q], self.ys_r[Q], self.ys_was[Q], self.yp_uf[Q], self.yt_uf[Q], self.ydw_s[Q]]
+        )
         self.pe = self.performance.pumpingenergy_step(flows, pp_init.PP_PAR[10:16])
         self.me = self.performance.mixingenergy_step(self.klas, vol, pp_init.PP_PAR[16])
         # --8<-- [end:step_15]
@@ -386,7 +399,7 @@ class BSM2Base(BSMBase):
             self.y_out4,
             self.y_out5,
             self.ys_tss_internal,
-            self.yd_out,
+            self.yi_out2,
             self.yst_out,
             self.yst_vol,
         )
@@ -472,7 +485,7 @@ class BSM2Base(BSMBase):
         self.yp_internal_all[i] = self.yp_internal
         # --8<-- [end:step_20]
 
-    def stabilize(self, atol: float = 1e-3):
+    def stabilize(self, atol: float = 1e-3, max_iter: int = 1000):
         """Stabilizes the plant.
 
         Parameters
@@ -480,6 +493,9 @@ class BSM2Base(BSMBase):
         atol : float (optional)
             Absolute tolerance for the stabilization. <br>
             Default is 1e-3.
+        max_iter : int (optional)
+            Maximum number of stabilization iterations. <br>
+            Default is 1000.
 
         Returns
         -------
@@ -498,15 +514,10 @@ class BSM2Base(BSMBase):
             'yst_sp_as',
             'yst_sp_p',
             'ydw_s',
-            'y_out1',
-            'y_out2',
-            'y_out3',
-            'y_out4',
-            'y_out5',
             'ys_of',
             'yp_uf',
         ]
-        stable = super()._stabilize(check_vars=check_vars, atol=atol)
+        stable = super()._stabilize(check_vars=check_vars, atol=atol, max_iter=max_iter)
         return stable
 
     def simulate(self, *, plot=True, export=True):
@@ -602,10 +613,11 @@ class BSM2Base(BSMBase):
                 raise ValueError(err)
         comps = [comp_dict[c] for c in comp]
 
+        eval_timesteps = self.timesteps[self.eval_idx[0] : self.eval_idx[1]]
         violations = {}
         for i in range(len(comp)):
             comp_eff = self.y_eff_all[self.eval_idx[0] : self.eval_idx[1], comps[i]]
-            violations[comp[i]] = np.sum(self.performance.violation_step(comp_eff, lim[i])) / 60 / 24
+            violations[comp[i]] = np.sum(self.performance.violation_step(comp_eff, lim[i]) * eval_timesteps)
         return violations
 
     def get_final_performance(self):

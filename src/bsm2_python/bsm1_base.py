@@ -130,16 +130,6 @@ class BSM1Base(BSMBase):
             tempmodel=tempmodel,
             activate=activate,
         )
-        self.reactor5 = ASM1Reactor(
-            asm1init.KLA5,
-            asm1init.VOL5,
-            asm1init.YINIT5,
-            asm1init.PAR5,
-            asm1init.CARB5,
-            asm1init.CARBONSOURCECONC,
-            tempmodel=tempmodel,
-            activate=activate,
-        )
         self.splitter = Splitter()
         self.settler = Settler(
             settler1dinit.DIM,
@@ -171,30 +161,36 @@ class BSM1Base(BSMBase):
         ) = self._create_copies(self.y_in[0], 10)
 
         self.qintr = asm1init.QINTR
+        self.y_out5_r[Q] = self.qintr
+        self.ys_out[Q] = asm1init.QR
         self.sludge_height = 0
-
-        self.y_in_all = np.zeros((len(self.simtime), 21))
-        self.y_in1_all = np.zeros((len(self.simtime), 21))
-        self.y_out1_all = np.zeros((len(self.simtime), 21))
-        self.y_out2_all = np.zeros((len(self.simtime), 21))
-        self.y_out3_all = np.zeros((len(self.simtime), 21))
-        self.y_out4_all = np.zeros((len(self.simtime), 21))
-        self.y_out5_all = np.zeros((len(self.simtime), 21))
-        self.y_out5_r_all = np.zeros((len(self.simtime), 21))
-        self.ys_in_all = np.zeros((len(self.simtime), 21))
-        self.ys_out_all = np.zeros((len(self.simtime), 21))
-        self.ys_eff_all = np.zeros((len(self.simtime), 21))
-        self.sludge_height_all = np.zeros(len(self.simtime))
 
         self.ae = 0
         self.pe = 0
         self.me = 0
-        self.iqi_all = np.zeros(len(self.simtime))
-        self.eqi_all = np.zeros(len(self.simtime))
-        self.perf_factors_all = np.zeros((len(self.simtime), 3))
-        self.violation_all = np.zeros(len(self.simtime))
+        self._init_result_arrays()
 
         self.klas = np.array([reginit.KLA1, reginit.KLA2, reginit.KLA3, reginit.KLA4, reginit.KLA5])
+
+    def _init_result_arrays(self):
+        """Allocates result history arrays sized to the current simulation timeline."""
+        n_steps = len(self.simtime)
+        self.y_in_all = np.zeros((n_steps, 21))
+        self.y_in1_all = np.zeros((n_steps, 21))
+        self.y_out1_all = np.zeros((n_steps, 21))
+        self.y_out2_all = np.zeros((n_steps, 21))
+        self.y_out3_all = np.zeros((n_steps, 21))
+        self.y_out4_all = np.zeros((n_steps, 21))
+        self.y_out5_all = np.zeros((n_steps, 21))
+        self.y_out5_r_all = np.zeros((n_steps, 21))
+        self.ys_in_all = np.zeros((n_steps, 21))
+        self.ys_out_all = np.zeros((n_steps, 21))
+        self.ys_eff_all = np.zeros((n_steps, 21))
+        self.sludge_height_all = np.zeros(n_steps)
+        self.iqi_all = np.zeros(n_steps)
+        self.eqi_all = np.zeros(n_steps)
+        self.perf_factors_all = np.zeros((n_steps, 3))
+        self.violation_all = np.zeros(n_steps)
 
     def step(self, i: int, *args, **kwargs):
         """Simulates one time step of the BSM1 model.
@@ -217,6 +213,8 @@ class BSM1Base(BSMBase):
         iqi = self.performance.iqi(y_in_timestep)[0]
         self.iqi_all[i] = iqi
 
+        q_int = max(float(self.qintr), 0.0)
+        self.y_out5_r[Q] = q_int
         self.y_in1 = self.combiner.output(y_in_timestep, self.ys_out, self.y_out5_r)
 
         self.y_out1 = self.reactor1.output(stepsize, step, self.y_in1)
@@ -226,10 +224,10 @@ class BSM1Base(BSMBase):
         self.y_out5 = self.reactor5.output(stepsize, step, self.y_out4)
 
         self.ys_in, self.y_out5_r = self.splitter.output(
-            self.y_out5, (max(self.y_out5[14] - self.qintr, 0.0), float(self.qintr))
+            self.y_out5, (max(self.y_out5[Q] - q_int, 0.0), q_int)
         )
 
-        self.ys_out, _, self.ys_eff, self.sludge_height, self.ys_tss_internal = self.settler.output(
+        self.ys_out, ys_was, self.ys_eff, self.sludge_height, self.ys_tss_internal = self.settler.output(
             stepsize, step, self.ys_in
         )
 
@@ -247,7 +245,7 @@ class BSM1Base(BSMBase):
         )
         sosat = np.array([asm1init.SOSAT1, asm1init.SOSAT2, asm1init.SOSAT3, asm1init.SOSAT4, asm1init.SOSAT5])
         self.ae = self.performance.aerationenergy_step(self.klas, vol[0:5], sosat)
-        flows = np.array([self.qintr, asm1init.QR, asm1init.QW])
+        flows = np.array([self.y_out5_r[Q], self.ys_out[Q], ys_was[Q]])
         self.pe = self.performance.pumpingenergy_step(flows, pp_init.PP_PAR[10:13])
         self.me = self.performance.mixingenergy_step(self.klas, vol)
 
@@ -273,7 +271,7 @@ class BSM1Base(BSMBase):
         self.sludge_height_all[i] = self.sludge_height
         self.violation_all[i] = self.performance.violation_step(self.ys_eff[SNH], 4)[0]
 
-    def stabilize(self, atol: float = 1e-3):
+    def stabilize(self, atol: float = 1e-3, max_iter: int = 1000):
         """Stabilizes the plant.
 
         Parameters
@@ -281,6 +279,9 @@ class BSM1Base(BSMBase):
         atol : float (optional)
             Absolute tolerance for the stabilization. <br>
             Default is 1e-3.
+        max_iter : int (optional)
+            Maximum number of stabilization iterations. <br>
+            Default is 1000.
 
         Returns
         -------
@@ -297,7 +298,7 @@ class BSM1Base(BSMBase):
             'y_out4',
             'y_out5',
         ]
-        stable = super()._stabilize(check_vars=check_vars, atol=atol)
+        stable = super()._stabilize(check_vars=check_vars, atol=atol, max_iter=max_iter)
         return stable
 
     def simulate(self, *, plot: bool = True):
@@ -376,10 +377,11 @@ class BSM1Base(BSMBase):
                 raise ValueError(err)
         comps = [comp_dict[c] for c in comp]
 
+        eval_timesteps = self.timesteps[self.eval_idx[0] : self.eval_idx[1]]
         violations = {}
         for i in range(len(comp)):
             comp_eff = self.ys_eff_all[self.eval_idx[0] : self.eval_idx[1], comps[i]]
-            violations[comp[i]] = np.sum(self.performance.violation_step(comp_eff, lim[i])) / 60 / 24
+            violations[comp[i]] = np.sum(self.performance.violation_step(comp_eff, lim[i]) * eval_timesteps)
         return violations
 
     def get_final_performance(self):

@@ -116,8 +116,10 @@ class BSM1CL(BSM1Base):
         den_act5 = [ac_init.T_KLA5**2, 2 * ac_init.T_KLA5, 1]
         self.kla5_actuator = Actuator(num_act, den_act5)
 
+        rng_mode = 2  # random number generator mode
         if use_noise == 0:
-            self.noise_so4 = np.zeros(2)
+            self.noise_sno2 = np.zeros(2)
+            self.noise_so5 = np.zeros(2)
             self.noise_timestep = np.array((0, self.endtime)).flatten()
         elif use_noise == 1:
             if noise_file is None:
@@ -132,33 +134,36 @@ class BSM1CL(BSM1Base):
             if noise_data.shape[1] < noise_shape_criteria:
                 err = 'Noise file needs to have at least 2 columns: time and noise data'
                 raise ValueError(err)
-            self.noise_so4 = noise_data[:, 1].flatten()
+            self.noise_sno2 = noise_data[:, 1].flatten()
+            self.noise_so5 = noise_data[:, 2 if noise_data.shape[1] > 2 else 1].flatten()
             self.noise_timestep = noise_data[:, 0].flatten()
             del noise_data
+        elif use_noise != rng_mode:
+            err = 'use_noise has to be 0, 1 or 2'
+            raise ValueError(err)
 
-        if timestep is None:
-            # calculate difference between each time step in data_in
+        if timestep is None and use_noise == 1:
             self.simtime = self.noise_timestep
             self.timesteps = np.diff(
                 self.noise_timestep, append=(2 * self.noise_timestep[-1,] - self.noise_timestep[-2,])
             )
-        else:
+        elif timestep is not None:
             self.simtime = np.arange(0, self.data_in[-1, 0], timestep)
             self.timesteps = timestep * np.ones(len(self.simtime))
 
         self.simtime = self.simtime[self.simtime <= self.endtime]
+        self.timesteps = self.timesteps[: len(self.simtime)]
+        self.eval_idx = np.array(
+            [np.where(self.simtime <= self.evaltime[0])[0][-1], np.where(self.simtime <= self.evaltime[1])[0][-1]]
+        )
+        if len(self.simtime) != len(self.y_in_all):
+            self._init_result_arrays()
 
-        rng_mode = 2  # random number generator mode
-        if use_noise in {0, 1}:
-            pass
-        elif use_noise == rng_mode:
-            np.random.seed(noise_seed)
-            # create random noise array with mean 0 and variance 1
-            self.noise_so4 = np.random.normal(0, 1, len(self.simtime)).flatten()
+        if use_noise == rng_mode:
+            rng = np.random.default_rng(noise_seed)
+            self.noise_sno2 = rng.normal(0, 1, len(self.simtime)).flatten()
+            self.noise_so5 = rng.normal(0, 1, len(self.simtime)).flatten()
             self.noise_timestep = self.simtime
-        else:
-            err = 'use_noise has to be 0, 1 or 2'
-            raise ValueError(err)
 
         self.data_time = self.data_in[:, 0]
         # self.simtime = np.arange(0, self.endtime, self.timestep)
@@ -198,14 +203,14 @@ class BSM1CL(BSM1Base):
         idx_noise = int(np.where(self.noise_timestep - 1e-7 <= step)[0][-1])
 
         # SNO2 Control
-        self.sno2_signal = self.sno2_sensor.output(self.y_out2[SNO], stepsize, self.noise_so4[idx_noise])
+        self.sno2_signal = self.sno2_sensor.output(self.y_out2[SNO], stepsize, self.noise_sno2[idx_noise])
         inject = ac_init.KFEEDFORWARD * (sno2ref / (sno2ref + 1)) * (asm1init.QIN * ac_init.QFFREF - self.qintr)
         self.qintr_pid_signal = self.qintr_pid.output(self.sno2_signal, stepsize, inject)
         qintr_act_signal = self.qintr_actuator.output(self.qintr_pid_signal, stepsize)
         self.qintr = qintr_act_signal
 
         # SO5 Control
-        self.so5_signal = self.so5_sensor.output(self.y_out5[SO], stepsize, self.noise_so4[idx_noise])
+        self.so5_signal = self.so5_sensor.output(self.y_out5[SO], stepsize, self.noise_so5[idx_noise])
         self.kla5_pid_signal = self.kla5_pid.output(self.so5_signal, stepsize)
         kla5_act_signal = self.kla5_actuator.output(self.kla5_pid_signal, stepsize)
         self.kla5_a = kla5_act_signal

@@ -111,8 +111,11 @@ class BSM1PS(BSM1Base):
         den_act5 = [ac_init.T_KLA5**2, 2 * ac_init.T_KLA5, 1]
         self.kla5_actuator = Actuator(num_act, den_act5)
 
+        rng_mode = 2  # random number generator mode
         if use_noise == 0:
+            self.noise_so3 = np.zeros(2)
             self.noise_so4 = np.zeros(2)
+            self.noise_so5 = np.zeros(2)
             self.noise_timestep = np.array((0, self.endtime))
         elif use_noise == 1:
             if noise_file is None:
@@ -127,33 +130,38 @@ class BSM1PS(BSM1Base):
             if noise_data.shape[1] < noise_shape_criteria:
                 err = 'Noise file needs to have at least 2 columns: time and noise data'
                 raise ValueError(err)
-            self.noise_so4 = noise_data[:, 1].flatten()
+            self.noise_so3 = noise_data[:, 1].flatten()
+            self.noise_so4 = noise_data[:, 2 if noise_data.shape[1] > 2 else 1].flatten()
+            self.noise_so5 = noise_data[:, 3 if noise_data.shape[1] > 3 else 1].flatten()
             self.noise_timestep = noise_data[:, 0]
             del noise_data
+        elif use_noise != rng_mode:
+            err = 'use_noise has to be 0, 1 or 2'
+            raise ValueError(err)
 
-        if timestep is None:
-            # calculate difference between each time step in data_in
+        if timestep is None and use_noise == 1:
             self.simtime = self.noise_timestep.flatten()
             self.timesteps = np.diff(
                 self.noise_timestep, append=(2 * self.noise_timestep[-1,] - self.noise_timestep[-2,])
             )
-        else:
+        elif timestep is not None:
             self.simtime = np.arange(0, self.data_in[-1, 0], timestep).flatten()
             self.timesteps = timestep * np.ones(len(self.simtime))
 
         self.simtime = self.simtime[self.simtime <= self.endtime]
+        self.timesteps = self.timesteps[: len(self.simtime)]
+        self.eval_idx = np.array(
+            [np.where(self.simtime <= self.evaltime[0])[0][-1], np.where(self.simtime <= self.evaltime[1])[0][-1]]
+        )
+        if len(self.simtime) != len(self.y_in_all):
+            self._init_result_arrays()
 
-        rng_mode = 2  # random number generator mode
-        if use_noise in {0, 1}:
-            pass
-        elif use_noise == rng_mode:
-            np.random.seed(noise_seed)
-            # create random noise array with mean 0 and variance 1
-            self.noise_so4 = np.random.normal(0, 1, len(self.simtime)).flatten()
+        if use_noise == rng_mode:
+            rng = np.random.default_rng(noise_seed)
+            self.noise_so3 = rng.normal(0, 1, len(self.simtime)).flatten()
+            self.noise_so4 = rng.normal(0, 1, len(self.simtime)).flatten()
+            self.noise_so5 = rng.normal(0, 1, len(self.simtime)).flatten()
             self.noise_timestep = self.simtime
-        else:
-            err = 'use_noise has to be 0, 1 or 2'
-            raise ValueError(err)
 
         self.data_time = self.data_in[:, 0]
         # self.simtime = np.arange(0, self.endtime, self.timestep)
@@ -200,7 +208,7 @@ class BSM1PS(BSM1Base):
         idx_noise = int(np.where(self.noise_timestep - 1e-7 <= step)[0][-1])
 
         # Sensor 3
-        sensor3_signal = self.so3_sensor.output(self.y_out3[SO], stepsize, self.noise_so4[idx_noise])
+        sensor3_signal = self.so3_sensor.output(self.y_out3[SO], stepsize, self.noise_so3[idx_noise])
         control3_signal = self.pid3.output(sensor3_signal, stepsize)
         actuator3_signal = self.kla3_actuator.output(control3_signal, stepsize)
         self.kla3_a = actuator3_signal
@@ -210,7 +218,7 @@ class BSM1PS(BSM1Base):
         actuator_signal4 = self.kla4_actuator.output(control_signal4, stepsize)
         self.kla4_a = actuator_signal4
         # Sensor 5
-        sensor_signal5 = self.so5_sensor.output(self.y_out5[SO], stepsize, self.noise_so4[idx_noise])
+        sensor_signal5 = self.so5_sensor.output(self.y_out5[SO], stepsize, self.noise_so5[idx_noise])
         control_signal5 = self.pid5.output(sensor_signal5, stepsize)
         actuator_signal5 = self.kla5_actuator.output(control_signal5, stepsize)
         self.kla5_a = actuator_signal5
