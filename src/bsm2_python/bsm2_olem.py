@@ -102,7 +102,7 @@ class BSM2OLEM(BSM2Base):
         # scenario 5, 75th percentile, 50% reduction when S_NH below 4g/m3
         self.controller = ControllerEM(0.75, self.klas, 0.5, 4, BIOGAS, O2, CH4)
 
-        self.fermenter = Fermenter(fermenter_init.CAPEX_SP, fermenter_init.OPEX_FACTOR, reginit.T_OP)
+        self.fermenter = Fermenter(fermenter_init.CAPEX_SP, fermenter_init.OPEX_FACTOR, reginit.T_OP - 273.15)
 
         chp1 = CHP(
             chp_init.MAX_POWER_1,
@@ -212,7 +212,6 @@ class BSM2OLEM(BSM2Base):
         if self.stabilized:
             # Energy Management
             gas_production, gas_parameters = self.get_gas_production()
-            electricity_demand = self.ae + self.pe + self.me
             # aeration efficiency in standard conditions in process water (sae),
             # 25 kgO2/kWh, src: T. Frey, Invent Umwelt- und Verfahrenstechnik AG
             # alpha_sae = 2.5
@@ -222,6 +221,17 @@ class BSM2OLEM(BSM2Base):
             biogas = self.biogas_storage.update_inflow(
                 self.fermenter.gas_production, self.fermenter.get_composition(), self.timestep_hour[i]
             )
+            if self.compressor.max_gas_flow == 0.0 and self.fermenter.gas_production > 0.0:
+                self.compressor = Compressor(
+                    biogas,
+                    self.fermenter.p_gas,
+                    self.biogas_storage.p_store,
+                    compressor_init.EFFICIENCY,
+                    self.fermenter.gas_production * 2,
+                    self.fermenter.t_op,
+                    compressor_init.OPEX_FACTOR,
+                )
+                self.economics.biogas_compressor = self.compressor
             self.controller.biogas = biogas
             for chp in self.chps:
                 chp.biogas = biogas
@@ -245,14 +255,13 @@ class BSM2OLEM(BSM2Base):
             self.flare.step(self.timestep_hour[i])
             self.cooler.step(self.timestep_hour[i])
             self.compressor.step(self.timestep_hour[i])
+            electricity_demand = self.ae + self.pe + self.me + self.compressor.consumption[compressor_init.ELECTRICITY]
 
-            # TODO: Lukas, the heat net is encountering serious trouble at some point during the simulation
-            # The temperature is falling to -20 °C. Please fix this - perhaps we have to rescale some component?
             self.heat_net.update_temperature(
-                np.sum([boiler.products[boiler_init.HEAT] * self.timestep_hour[i] for boiler in self.boilers])
-                + np.sum([chp.products[chp_init.HEAT] * self.timestep_hour[i] for chp in self.chps])
-                - self.fermenter.heat_demand * self.timestep_hour[i]
-                - self.cooler.consumption[cooler_init.HEAT] * self.timestep_hour[i]
+                np.sum([boiler.products[boiler_init.HEAT] for boiler in self.boilers])
+                + np.sum([chp.products[chp_init.HEAT] for chp in self.chps])
+                - self.fermenter.heat_demand
+                - self.cooler.consumption[cooler_init.HEAT]
             )
 
             biogas_net_outflow = (
@@ -306,7 +315,7 @@ class BSM2OLEM(BSM2Base):
                 self.y_out4,
                 self.y_out5,
                 self.ys_tss_internal,
-                self.yd_out,
+                self.yi_out2,
                 self.yst_out,
                 self.yst_vol,
             )
@@ -385,7 +394,10 @@ class BSM2OLEM(BSM2Base):
             - q_gas: Gas production of the plant [Nm³ ⋅ d⁻¹].
         """
 
-        gas_production = self.yd_out[-1] / 24  # Nm3/d -> Nm3/h
+        p_dry = self.yd_out[46] + self.yd_out[47] + self.yd_out[48]
+        p_gas = self.yd_out[49]
+        dry_frac = p_dry / p_gas if p_gas > 0.0 else 0.0
+        gas_production = self.yd_out[-1] / 24 * (273.15 / reginit.T_OP) * dry_frac  # wet m3/d at T_OP -> dry Nm3/h
         gas_parameters = self.yd_out[-5:]  # [p_H2 [bar], p_CH4 [bar], p_CO2 [bar], P_gas [bar], q_gas [Nm3/d]]
 
         return gas_production, gas_parameters
@@ -470,15 +482,23 @@ class BSM2OLEM(BSM2Base):
         hd_cost = hd
         hp_income = hp
         eps = 1e-8
-        step_day_start = np.where(self.controller.price_times - math.floor(simtime + eps) <= 0)[0][-1]
-        step_day_end = np.where(self.controller.price_times - math.floor(simtime + eps + 1) <= 0)[0][-1]
-        step_in_day = np.where(self.controller.price_times - (simtime + eps) <= 0)[0][-1] - step_day_start
-        daily_avg_price = np.mean(self.controller.electricity_prices[step_day_start:step_day_end])
-        cur_price = self.controller.electricity_prices[step_day_start + step_in_day]
-        ae_cost *= cur_price / daily_avg_price
-        me_cost *= cur_price / daily_avg_price
-        pe_cost *= cur_price / daily_avg_price
-        eg_income *= cur_price / daily_avg_price
+        start_matches = np.where(self.controller.price_times - math.floor(simtime + eps) <= 0)[0]
+        end_matches = np.where(self.controller.price_times - math.floor(simtime + eps + 1) <= 0)[0]
+        cur_matches = np.where(self.controller.price_times - (simtime + eps) <= 0)[0]
+        step_day_start = int(start_matches[-1]) if start_matches.size > 0 else 0
+        step_day_end = int(end_matches[-1]) if end_matches.size > 0 else step_day_start
+        cur_idx = int(cur_matches[-1]) if cur_matches.size > 0 else 0
+        day_prices = self.controller.electricity_prices[step_day_start:step_day_end]
+        if day_prices.size > 0:
+            daily_avg_price = np.mean(day_prices)
+            cur_price = self.controller.electricity_prices[cur_idx]
+            price_factor = cur_price / daily_avg_price if daily_avg_price != 0.0 else 1.0
+        else:
+            price_factor = 1.0
+        ae_cost *= price_factor
+        me_cost *= price_factor
+        pe_cost *= price_factor
+        eg_income *= price_factor
         return tss_cost + ae_cost + me_cost + pe_cost - eg_income + cm_cost + np.maximum(0, hd_cost - hp_income)
 
     def get_final_performance(self):
