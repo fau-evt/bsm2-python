@@ -287,4 +287,5 @@ class PIDParams(TypedDict):
     max_value: float
     setpoint: float
     aw_init: float
+    int_init: float
     use_antiwindup: bool

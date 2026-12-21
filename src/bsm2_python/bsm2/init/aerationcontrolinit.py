@@ -94,6 +94,7 @@ PID4_PARAMS: PIDParams = {
     'max_value': KLA4_MAX,
     'setpoint': SO4REF,
     'aw_init': SO4AWSTATE,
+    'int_init': SO4INTSTATE,
     'use_antiwindup': USEANTIWINDUPSO4,
 }
 

@@ -82,6 +82,7 @@ PID_QINTR_PARAMS: PIDParams = {
     'max_value': QINTR_MAX,
     'setpoint': SNO2REF,
     'aw_init': SNO2AWSTATE,
+    'int_init': QINTRINTSTATE,
     'use_antiwindup': USEANTIWINDUPSNO2,
 }
 # initial values for sensor 3:
@@ -137,6 +138,7 @@ PID_KLA3_PARAMS: PIDParams = {
     'max_value': KLA3_MAX,
     'setpoint': SO3REF,
     'aw_init': SO3AWSTATE,
+    'int_init': SO3INTSTATE,
     'use_antiwindup': USEANTIWINDUPSO3,
 }
 
@@ -199,6 +201,7 @@ PID_KLA4_PARAMS: PIDParams = {
     'max_value': KLA4_MAX,
     'setpoint': SO4REF,
     'aw_init': SO4AWSTATE,
+    'int_init': SO4INTSTATE,
     'use_antiwindup': USEANTIWINDUPSO4,
 }
 
@@ -261,6 +264,7 @@ PID_KLA5_PARAMS: PIDParams = {
     'max_value': KLA5_MAX,
     'setpoint': SO5REF,
     'aw_init': SO5AWSTATE,
+    'int_init': SO5INTSTATE,
     'use_antiwindup': USEANTIWINDUPSO5,
 }
 

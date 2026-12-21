@@ -71,7 +71,11 @@ class PID:
     setpoint : float
         Desired setpoint.
     aw_init : float, optional
-        Initial anti-windup value. If not provided, it will be set to 0.
+        Initial state of the anti-windup (back-calculation) integrator. Default is 0.
+    int_init : float, optional
+        Initial state of the integral-action integrator. Default is 0. <br>
+        Both states are summed into one integrator, so a MATLAB/Simulink model that keeps
+        them in two separate integrators starts from the same control signal.
     use_antiwindup : bool, optional
         If `True`, anti-windup is used. Default is `True`.
     """
@@ -87,6 +91,7 @@ class PID:
         max_value: float,
         setpoint: float,
         aw_init: float | None = None,
+        int_init: float | None = None,
         *,
         use_antiwindup: bool = True,
     ):
@@ -98,13 +103,13 @@ class PID:
         self.min_value = min_value
         self.max_value = max_value
         self.setpoint = setpoint
-        self.integral = 0.0
+        self.integral = (0.0 if int_init is None else int_init) + (0.0 if aw_init is None else aw_init)
         self.derivative = 0.0
         self.error = 0.0
         self.prev_error = 0.0
         self.prev_signal = 0.0
         self.prev_lim = 0.0
-        self.aw = 0.0 if aw_init is None else aw_init
+        self.aw = 0.0
         self.use_antiwindup = use_antiwindup
 
     def output(self, signal: float, dt: float, inject: float = 0):
@@ -127,7 +132,8 @@ class PID:
         if self.use_antiwindup:
             self.aw = (self.prev_lim - self.prev_signal) / self.t_t * (dt_arr[1] - dt_arr[0])
         else:
-            self.aw = 0
+            self.aw = 0.0
+        # back-calculation: the saturation error of the last step drains the integrator
         self.integral += self.aw
         control_signal = self.error + self.integral + self.derivative + self.offset + inject
         self.prev_signal = control_signal
