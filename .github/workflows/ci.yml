@@ -12,7 +12,7 @@ jobs:
     container:
       image: ghcr.io/${{ github.repository }}:latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - name: Lint Code
         run: |
           git config --global --add safe.directory /__w/bsm2-python/bsm2-python
@@ -34,10 +34,10 @@ jobs:
     steps:
       - name: Add safe Git directory
         run: git config --global --add safe.directory /__w/bsm2-python/bsm2-python
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - name: Filter paths
         id: filter
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         with:
           filters: |
             run_tests:

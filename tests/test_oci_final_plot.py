@@ -16,12 +16,13 @@ class StubBSM2(BSM2Base):
         self.eqi_all = np.array([4.0, 5.0, 6.0])
         self.oci_all = np.array([7.0, 8.0, 9.0])
         self.evaluator = Evaluation(str(filepath))
+        self.final_performance = (42.0,)
 
     def step(self, i):
         pass
 
-    def get_final_performance(self):  # noqa: PLR6301 (overrides an instance method)
-        return (42.0,)
+    def get_final_performance(self):
+        return self.final_performance
 
 
 def test_final_oci_is_exported_but_not_plotted(tmp_path, monkeypatch):

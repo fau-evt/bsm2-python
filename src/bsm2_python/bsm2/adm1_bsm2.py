@@ -304,8 +304,6 @@ class ADM1Reactor(Module):
         y_in2[34] = self.y_in1[15]
         self.temperature = yd_out[27]  # Temperature
         yi_out2 = adm2asm(y_in2, t_op, self.interfacepar)
-        if step % 10 == 0:
-            pass
         self.yd_out = yd_out
 
         return yi_out2, yd_out, yi_out1

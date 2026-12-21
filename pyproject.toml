@@ -10,7 +10,7 @@ build-backend = "hatchling.build"
 name = "bsm2-python"
 description = "A Python implementation of the Benchmark Simulation Model 2 (BSM2) plant layout according to the IWA standard."
 readme = "README.md"
-requires-python = ">=3.10"# only license identifier from https://spdx.org/licenses/ are allowed
+requires-python = ">=3.12"# only license identifier from https://spdx.org/licenses/ are allowed
 license = { text = "BSD-3-Clause"}
 # keywords for easier look-up on PyPI
 keywords = ["system dynamics", "wastewater treatment plant", "simulation", "benchmark simulation model 2", "bsm2"]
@@ -21,9 +21,10 @@ authors = [
 classifiers = [
     "Development Status :: 4 - Beta",
     "Programming Language :: Python",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Python :: Implementation :: CPython",
     "Framework :: Hatch",
     "License :: OSI Approved :: BSD License",
@@ -36,13 +37,14 @@ classifiers = [
 
 ]
 # direct dependencies of this package, installed when users `pip install bsm2-python` later.
+# Lower bounds: the oldest releases that support Python 3.12, checked with the test suite.
 dependencies = [
-    "matplotlib",
-    "numba",
-    "numpy",
-    "scipy",
-    "tqdm",
-    "control",
+    "matplotlib>=3.8",
+    "numba>=0.59",
+    "numpy>=1.26",
+    "scipy>=1.11.2",
+    "tqdm>=4.66",
+    "control>=0.10",
 ]
 
 dynamic = ["version"]
@@ -143,7 +145,7 @@ exclude_lines = [
 ]
 
 [tool.ruff]
-target-version = "py310" # ToDo: Modify according to your needs!
+target-version = "py312" # keep in line with requires-python
 line-length = 120
 indent-width = 4
 include = [
@@ -203,6 +205,7 @@ ignore = [
     "PLR0914", # Ignore checks for too many local variables
     "PLR0917", # Ignore checks for too many positional arguments
     "EM101", # Ignore "Exception must not use a string literal"
+    "RUF069", # exact float comparisons are intentional: they guard divisions by exactly zero
 ]
 unfixable = [
     # "F401",  # Don't touch unused imports
@@ -225,6 +228,8 @@ ban-relative-imports = "all"
 "examples/*" = ["T201"]
 # Tests can use magic values, assertions, and relative imports
 "tests/**/*" = ["PLR2004", "S101", "TID252"]
+# The package __init__ sets __version__ from the installed metadata
+"src/bsm2_python/__init__.py" = ["RUF067"]
 
 
 #####################
@@ -233,7 +238,7 @@ ban-relative-imports = "all"
 
 # Default environment with production dependencies
 [tool.hatch.envs.default]
-python = "3.10"
+python = "3.14"
 installer = "uv"
 post-install-commands = ["pre-commit install"]
 dependencies = [
@@ -280,25 +285,25 @@ installer = "uv"
 dependencies = [
     # Don't forget to update the version in the
     #docs/requirements.txt file if changes are made here
-    "mkdocs~=1.5",
-    "mkdocs-material[imaging]~=9.4",
+    "mkdocs~=1.6",
+    "mkdocs-material[imaging]~=9.8",
     # Plugins
     "mkdocs-include-markdown-plugin",
     "mkdocs-gen-files",
     "mkdocs-literate-nav",
-    "mkdocs-minify-plugin~=0.5",
+    "mkdocs-minify-plugin~=0.8",
     "mkdocs-section-index",
-    "mkdocs-git-revision-date-localized-plugin~=1.1",
+    "mkdocs-git-revision-date-localized-plugin~=1.8",
     "mkdocstrings[python]",
     "mkdocs-redirects~=1.2",
-    "mkdocs-glightbox~=0.3.0",
-    "mike~=2.0.0",
+    "mkdocs-glightbox~=0.5.0",
+    "mike~=2.2.0",
     # Extensions
-    "pymdown-extensions~=10.5",
+    "pymdown-extensions~=14.0",
     # Necessary for syntax highlighting in code blocks
-    "pygments~=2.13",
+    "pygments~=2.21",
     # Validation
-    "linkchecker~=10.3",
+    "linkchecker~=10.6",
 ]
 [tool.hatch.envs.docs.env-vars]
 SOURCE_DATE_EPOCH = "1580601600"
@@ -321,8 +326,8 @@ build-check = [
 [tool.hatch.envs.lint]
 installer = "uv"
 dependencies = [
-    "mypy~=1.9.0",
-    "ruff~=0.3.2",
+    "mypy~=2.5.0",
+    "ruff~=0.17.8",
 ]
 [tool.hatch.envs.lint.scripts]
 typing = [
@@ -370,4 +375,4 @@ dependencies = [
 ]
 
 [[tool.hatch.envs.py-test.matrix]]
-python = ["3.10", "3.11", "3.12"]
+python = ["3.12", "3.13", "3.14", "3.15"]

@@ -2,6 +2,12 @@
 
 <h2> Version 0.0.17 (development) </h2>
 
+- **Python 3.12–3.15 are supported; Python 3.10 (end of life since October 2026) and 3.11 are dropped.**
+  The development environment, Docker image and Read the Docs build use Python 3.14.
+- Runtime dependencies have lower bounds: `numpy>=1.26`, `scipy>=1.11.2`, `numba>=0.59`, `matplotlib>=3.8`,
+  `control>=0.10`, `tqdm>=4.66` (the oldest releases with Python 3.12 support, tested).
+- Updated development tooling: ruff 0.17, mypy 2.5, MkDocs Material 9.8 and pymdown-extensions 14 (fixes the ReDoS
+  advisory for pymdown-extensions ≤ 11.0.0), pre-commit hooks, and GitHub Actions on the Node 24 runtime.
 - **Changes closed-loop results:** PI controllers now integrate. The integral and anti-windup terms accumulate
   between steps, and the integrator starts from `int_init + aw_init` (#7, PR #8). Gains tuned on earlier versions
   may need retuning.
