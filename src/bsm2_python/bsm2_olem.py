@@ -315,7 +315,10 @@ class BSM2OLEM(BSM2Base):
                 self.y_out4,
                 self.y_out5,
                 self.ys_tss_internal,
-                self.yi_out2,
+                # Like the MATLAB/Simulink BSM2 evaluation (perf_plant_bsm2_and_infl.m), take the digester
+                # "TSS" from column 14 of the ADM1 output (X_ch) rather than from the ASM1-converted output,
+                # so sludge production and OCI stay comparable with published BSM2 results.
+                self.yd_out,
                 self.yst_out,
                 self.yst_vol,
             )

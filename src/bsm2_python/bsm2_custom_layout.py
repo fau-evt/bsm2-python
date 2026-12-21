@@ -503,7 +503,10 @@ class BSM2CustomLayout(BSMBase):
             self.yas_r4_out,
             self.y_out5,
             self.ysett_tss_internal,
-            self.yad_out2,
+            # Like the MATLAB/Simulink BSM2 evaluation (perf_plant_bsm2_and_infl.m), take the digester
+            # "TSS" from column 14 of the ADM1 output (X_ch) rather than from the ASM1-converted output,
+            # so sludge production and OCI stay comparable with published BSM2 results.
+            self.yad_out,
             self.yst_out,
             self.yst_vol,
         )
