@@ -169,13 +169,7 @@ class GasMix:
         h2o_m = self.h2o.rho_norm * self.h2o_frac
         n2_m = self.n2.rho_norm * self.n2_frac
         total_mass = ch4_m + co2_m + h2_m + h2o_m + n2_m
-        cp_sum = (
-            self.ch4.cp * ch4_m
-            + self.co2.cp * co2_m
-            + self.h2.cp * h2_m
-            + self.h2o.cp * h2o_m
-            + self.n2.cp * n2_m
-        )
+        cp_sum = self.ch4.cp * ch4_m + self.co2.cp * co2_m + self.h2.cp * h2_m + self.h2o.cp * h2o_m + self.n2.cp * n2_m
         if total_mass > 0.0:
             self.cp = cp_sum / total_mass
         else:

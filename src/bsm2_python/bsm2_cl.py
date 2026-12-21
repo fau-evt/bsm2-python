@@ -148,8 +148,9 @@ class BSM2CL(BSM2Base):
             self._init_result_arrays()
 
         if use_noise == rng_mode:
-            rng = np.random.default_rng(noise_seed)
-            self.noise_so4 = rng.normal(0, 1, len(self.simtime)).flatten()
+            np.random.seed(noise_seed)  # legacy generator: a seed reproduces the noise of earlier versions
+            # create random noise array with mean 0 and variance 1
+            self.noise_so4 = np.random.normal(0, 1, len(self.simtime)).flatten()
             self.noise_timestep = self.simtime
 
         self.data_time = self.data_in[:, 0]

@@ -134,8 +134,9 @@ class BSM1CL(BSM1Base):
             if noise_data.shape[1] < noise_shape_criteria:
                 err = 'Noise file needs to have at least 2 columns: time and noise data'
                 raise ValueError(err)
-            self.noise_sno2 = noise_data[:, 1].flatten()
-            self.noise_so5 = noise_data[:, 2 if noise_data.shape[1] > 2 else 1].flatten()
+            # one noise column per sensor; a file with a single noise column is shared by all sensors
+            n_cols = noise_data.shape[1]
+            self.noise_sno2, self.noise_so5 = (noise_data[:, c if c < n_cols else 1].flatten() for c in (1, 2))
             self.noise_timestep = noise_data[:, 0].flatten()
             del noise_data
         elif use_noise != rng_mode:
@@ -160,9 +161,10 @@ class BSM1CL(BSM1Base):
             self._init_result_arrays()
 
         if use_noise == rng_mode:
-            rng = np.random.default_rng(noise_seed)
-            self.noise_sno2 = rng.normal(0, 1, len(self.simtime)).flatten()
-            self.noise_so5 = rng.normal(0, 1, len(self.simtime)).flatten()
+            np.random.seed(noise_seed)  # legacy generator: a seed reproduces the noise of earlier versions
+            # create random noise arrays with mean 0 and variance 1, one per sensor
+            self.noise_sno2 = np.random.normal(0, 1, len(self.simtime)).flatten()
+            self.noise_so5 = np.random.normal(0, 1, len(self.simtime)).flatten()
             self.noise_timestep = self.simtime
 
         self.data_time = self.data_in[:, 0]

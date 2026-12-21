@@ -223,9 +223,7 @@ class BSM1Base(BSMBase):
         self.y_out4 = self.reactor4.output(stepsize, step, self.y_out3)
         self.y_out5 = self.reactor5.output(stepsize, step, self.y_out4)
 
-        self.ys_in, self.y_out5_r = self.splitter.output(
-            self.y_out5, (max(self.y_out5[Q] - q_int, 0.0), q_int)
-        )
+        self.ys_in, self.y_out5_r = self.splitter.output(self.y_out5, (max(self.y_out5[Q] - q_int, 0.0), q_int))
 
         self.ys_out, ys_was, self.ys_eff, self.sludge_height, self.ys_tss_internal = self.settler.output(
             stepsize, step, self.ys_in
@@ -271,7 +269,7 @@ class BSM1Base(BSMBase):
         self.sludge_height_all[i] = self.sludge_height
         self.violation_all[i] = self.performance.violation_step(self.ys_eff[SNH], 4)[0]
 
-    def stabilize(self, atol: float = 1e-3, max_iter: int = 1000):
+    def stabilize(self, atol: float = 1e-3, max_iter: int | None = None):
         """Stabilizes the plant.
 
         Parameters
@@ -281,7 +279,7 @@ class BSM1Base(BSMBase):
             Default is 1e-3.
         max_iter : int (optional)
             Maximum number of stabilization iterations. <br>
-            Default is 1000.
+            Default is `None` (iterate until stable; BSM1 and BSM2 need several thousand iterations).
 
         Returns
         -------

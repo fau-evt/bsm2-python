@@ -171,7 +171,9 @@ class Storage(Module):
         t_eval = np.array([step, step + timestep])  # time interval for odeint
 
         if self.curr_vol > 0.0:
-            ode = odeint(storageequations, self.yst0, t_eval, tfirst=True, args=(yst_in1, self.tempmodel, self.activate))
+            ode = odeint(
+                storageequations, self.yst0, t_eval, tfirst=True, args=(yst_in1, self.tempmodel, self.activate)
+            )
             yst_int = ode[1]
         else:
             yst_int = self.yst0.copy()

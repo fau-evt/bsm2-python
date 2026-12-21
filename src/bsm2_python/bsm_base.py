@@ -168,7 +168,7 @@ class BSMBase:
         """
         raise NotImplementedError('Child classes must implement the simulate() method.')
 
-    def _stabilize(self, check_vars: list[str], atol: float = 1e-3, max_iter: int = 1000):
+    def _stabilize(self, check_vars: list[str], atol: float = 1e-3, max_iter: int | None = None):
         """Stabilizes the plant.
 
         Parameters
@@ -181,7 +181,7 @@ class BSMBase:
             Default is 1e-3.
         max_iter : int (optional)
             Maximum number of stabilization iterations. <br>
-            Default is 1000.
+            Default is `None` (iterate until stable; BSM1 and BSM2 need several thousand iterations).
 
         Returns
         -------
@@ -193,7 +193,7 @@ class BSMBase:
         stable = False
         i = 0
         s = 0  # index of the timestep to call repeatedly until stabilization
-        while not stable and i < max_iter:
+        while not stable and (max_iter is None or i < max_iter):
             i += 1
             logger.debug('Stabilizing iteration %s', i)
             self.step(s)

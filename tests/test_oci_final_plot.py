@@ -20,7 +20,7 @@ class StubBSM2(BSM2Base):
     def step(self, i):
         pass
 
-    def get_final_performance(self):
+    def get_final_performance(self):  # noqa: PLR6301 (overrides an instance method)
         return (42.0,)
 
 

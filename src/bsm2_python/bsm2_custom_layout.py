@@ -318,8 +318,9 @@ class BSM2CustomLayout(BSMBase):
         )
 
         if use_noise == rng_mode:
-            rng = np.random.default_rng(noise_seed)
-            self.noise_so4 = rng.normal(0, 1, len(self.simtime)).flatten()
+            np.random.seed(noise_seed)  # legacy generator: a seed reproduces the noise of earlier versions
+            # create random noise array with mean 0 and variance 1
+            self.noise_so4 = np.random.normal(0, 1, len(self.simtime)).flatten()
             self.noise_timestep = self.simtime
 
         n_steps = len(self.simtime)
@@ -582,7 +583,7 @@ class BSM2CustomLayout(BSMBase):
         self.ysl_drying_uf_all[i] = self.ysl_drying_uf
         self.ysl_drying_of_all[i] = self.ysl_drying_of
 
-    def stabilize(self, atol: float = 1e-3, max_iter: int = 1000):
+    def stabilize(self, atol: float = 1e-3, max_iter: int | None = None):
         """Stabilizes the plant.
 
         Parameters
@@ -592,7 +593,7 @@ class BSM2CustomLayout(BSMBase):
             Default is 1e-3.
         max_iter : int (optional)
             Maximum number of stabilization iterations. <br>
-            Default is 1000.
+            Default is `None` (iterate until stable; BSM1 and BSM2 need several thousand iterations).
 
         Returns
         -------

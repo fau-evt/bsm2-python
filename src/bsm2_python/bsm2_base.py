@@ -338,9 +338,7 @@ class BSM2Base(BSMBase):
         self.y_out3 = self.reactor3.output(stepsize, step, self.y_out2)
         self.y_out4 = self.reactor4.output(stepsize, step, self.y_out3)
         self.y_out5 = self.reactor5.output(stepsize, step, self.y_out4)
-        ys_in, self.y_out5_r = self.splitter_reactor.output(
-            self.y_out5, (max(self.y_out5[Q] - q_int, 0.0), q_int)
-        )
+        ys_in, self.y_out5_r = self.splitter_reactor.output(self.y_out5, (max(self.y_out5[Q] - q_int, 0.0), q_int))
         self.ys_r, self.ys_was, self.ys_of, _, self.ys_tss_internal = self.settler.output(stepsize, step, ys_in)
         # --8<-- [end:step_12]
 
@@ -381,9 +379,7 @@ class BSM2Base(BSMBase):
         )
         sosat = np.array([asm1init.SOSAT1, asm1init.SOSAT2, asm1init.SOSAT3, asm1init.SOSAT4, asm1init.SOSAT5])
         self.ae = self.performance.aerationenergy_step(self.klas, vol[0:5], sosat)
-        flows = np.array(
-            [self.y_out5_r[Q], self.ys_r[Q], self.ys_was[Q], self.yp_uf[Q], self.yt_uf[Q], self.ydw_s[Q]]
-        )
+        flows = np.array([self.y_out5_r[Q], self.ys_r[Q], self.ys_was[Q], self.yp_uf[Q], self.yt_uf[Q], self.ydw_s[Q]])
         self.pe = self.performance.pumpingenergy_step(flows, pp_init.PP_PAR[10:16])
         self.me = self.performance.mixingenergy_step(self.klas, vol, pp_init.PP_PAR[16])
         # --8<-- [end:step_15]
@@ -485,7 +481,7 @@ class BSM2Base(BSMBase):
         self.yp_internal_all[i] = self.yp_internal
         # --8<-- [end:step_20]
 
-    def stabilize(self, atol: float = 1e-3, max_iter: int = 1000):
+    def stabilize(self, atol: float = 1e-3, max_iter: int | None = None):
         """Stabilizes the plant.
 
         Parameters
@@ -495,7 +491,7 @@ class BSM2Base(BSMBase):
             Default is 1e-3.
         max_iter : int (optional)
             Maximum number of stabilization iterations. <br>
-            Default is 1000.
+            Default is `None` (iterate until stable; BSM1 and BSM2 need several thousand iterations).
 
         Returns
         -------
