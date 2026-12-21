@@ -1,5 +1,29 @@
 # Changelog
 
+<h2> Version 0.0.17 (development) </h2>
+
+- **Changes closed-loop results:** PI controllers now integrate. The integral and anti-windup terms accumulate
+  between steps, and the integrator starts from `int_init + aw_init` (#7, PR #8). Gains tuned on earlier versions
+  may need retuning.
+- Bugfix: the internal recycle flow is conserved when `qintr` changes between steps (BSM1, BSM2, custom layout),
+  and recycle/return flows are set correctly at step 0 (#11, PR #12).
+- Bugfix (PR #12): settler uses the clamped return/waste flows, zeroes only particulates for TSS-free inflow and
+  computes the top-layer sludge blanket from TSS; an integer `evaltime` evaluates the last N days; `timesteps`
+  matches `simtime`; `get_violations()` integrates the actual time steps; BSM1CL/BSM1PS sensors get independent
+  noise; `timestep=None` works with `use_noise` 0 and 2.
+- New: `stabilize(max_iter=...)` stops after `max_iter` iterations if given (default: until stable).
+- Bugfix (PR #13): carbon addition dilutes `X_I`; `XD5` is zeroed when `activate=False`; ADM1 and primary clarifier
+  instances no longer share state; primary clarifier internal TSS from the tank states; ADM1-to-ASM1 nitrogen check
+  uses `fnxc`; methane LHV 13.89 kWh/kg; `get_t_op()` rewritten (returns K); zero-flow/zero-volume guards;
+  `Evaluation` keeps per-column units.
+- Bugfix (PR #14), **changes `BSM2OLEM` economics:** electricity income/cost in MWh and CAPEX/OPEX per hour; heat net
+  driven by power (kW); fermenter temperature in °C; compressor exponent (κ−1)/κ, sized from gas production and
+  counted in the electricity demand; biogas in dry Nm³; mass-weighted gas `cp` and `kappa`; N₂/CO₂ molar masses;
+  biogas storage mixes by volume and tracks inflow, outflow and tendency.
+- Bugfix: the final OCI is no longer plotted as a time series (PR #10).
+- Sludge production and OCI keep the MATLAB BSM2 definition of the digester TSS (column 14 of the ADM1 output),
+  so they stay comparable with published BSM2 results.
+
 <h2> Version 0.0.16 (development) </h2>
 - Bugfix: `step` method for BSM2OLEM fixed. Now works with attribute instead of parameter `stabilize`.
 - Moving to GitHub for development and issue tracking.

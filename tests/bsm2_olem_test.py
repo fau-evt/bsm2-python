@@ -22,7 +22,7 @@ def test_bsm2_olem():
     bsm2_olem.simulate()
 
     cumulative_cash_flow_simulated = np.array([bsm2_olem.economics.cum_cash_flow])
-    cumulative_cash_flow_expected = np.array([154648.75876754])
+    cumulative_cash_flow_expected = np.array([-5273.53])  # 0.0.17: MWh/hour units fixed (PR #14)
     logger.info('cumulative cash flow: %s', cumulative_cash_flow_simulated)
     logger.info('difference to expected value: %s', cumulative_cash_flow_simulated - cumulative_cash_flow_expected)
     assert np.allclose(cumulative_cash_flow_simulated, cumulative_cash_flow_expected, rtol=1e-2)
