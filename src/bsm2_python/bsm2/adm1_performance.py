@@ -79,8 +79,14 @@ class ADM1Performance:
         t_new = t_old + (heat_in_kwh * 3600 * 1000) / (rho_h2o * vol_reactor * cp_h2o)
         return t_new
 
-    def biogas_productions(self, hydrogen_concentration, methane_concentration, carbon_dioxide_concentration):
-        """Returns the total biogas production [kWh] from the ADM1 reactor based on the last output.
+    def biogas_productions(
+        self,
+        hydrogen_concentration,
+        methane_concentration,
+        carbon_dioxide_concentration,
+        gas_volume=None,
+    ):
+        """Returns the total biogas energy [kWh] for a given gas volume (defaults to headspace V_GAS).
 
         Parameters
         ----------
@@ -90,11 +96,14 @@ class ADM1Performance:
             Methane concentration in the biogas [mol ⋅ m⁻³].
         carbon_dioxide_concentration : float
             Carbon dioxide concentration in the biogas [mol ⋅ m⁻³].
+        gas_volume : float (optional)
+            Gas volume [m³] (or volume produced over a step) to scale concentrations by.
+            Defaults to `self.dim[1]` (`V_GAS`, headspace inventory).
 
         Returns
         -------
         total_energy_kwh : float
-            Total biogas production [kWh].
+            Total biogas energy [kWh].
         """
 
         # convert the concentration to kg/m3
@@ -105,9 +114,10 @@ class ADM1Performance:
         self.hydrogen_concentration = hydrogen_concentration
         self.methane_concentration = methane_concentration
         self.carbon_dioxide_concentration = carbon_dioxide_concentration
-        methane_lhv = 890  # [kWh/kg]
+        methane_lhv = 50.014 / 3.6  # [kWh/kg] (50.014 MJ/kg)
         hydrogen_lhv = 33  # [kWh/kg]
+        volume = self.dim[1] if gas_volume is None else gas_volume
         total_energy_kwh = (
             self.hydrogen_concentration * hydrogen_lhv + self.methane_concentration * methane_lhv
-        ) * self.dim[1]
+        ) * volume
         return total_energy_kwh

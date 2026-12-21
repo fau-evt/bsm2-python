@@ -80,7 +80,14 @@ class Controller:
             self.is_price_in_percentile.clear()
             electricity_prices_day = self.electricity_prices[step_day_start:step_day_end]
             steps_in_percentile = round(steps_day * (1 - self.price_percentile))
-            indices_percentile = np.argpartition(electricity_prices_day, -steps_in_percentile)[-steps_in_percentile:]
+            if steps_in_percentile <= 0 or len(electricity_prices_day) == 0:
+                indices_percentile = np.array([], dtype=int)
+            elif steps_in_percentile >= len(electricity_prices_day):
+                indices_percentile = np.arange(len(electricity_prices_day))
+            else:
+                indices_percentile = np.argpartition(electricity_prices_day, -steps_in_percentile)[
+                    -steps_in_percentile:
+                ]
             for i, _ in enumerate(electricity_prices_day):
                 self.is_price_in_percentile.append(i in indices_percentile)
             # add one more step to the end of the day to avoid index out of bounds

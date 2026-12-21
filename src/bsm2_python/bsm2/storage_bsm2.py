@@ -56,16 +56,19 @@ def storageequations(t, yst, yst_in1, tempmodel, activate):
     # dx = dyst
     dyst = np.zeros(22)
 
-    dyst[:14] = yst_in1[Q] / yst[VOL] * (yst_in1[:14] - yst[:14])
-    dyst[Q] = 0
+    if yst[VOL] > 0.0:
+        dyst[:14] = yst_in1[Q] / yst[VOL] * (yst_in1[:14] - yst[:14])
+        dyst[Q] = 0
 
-    if not tempmodel:
-        dyst[TEMP] = 0.0
+        if not tempmodel:
+            dyst[TEMP] = 0.0
+        else:
+            dyst[TEMP] = yst_in1[Q] / yst[VOL] * (yst_in1[TEMP] - yst[TEMP])
+
+        if activate:
+            dyst[16:21] = yst_in1[Q] / yst[VOL] * (yst_in1[16:21] - yst[16:21])
     else:
-        dyst[TEMP] = yst_in1[Q] / yst[VOL] * (yst_in1[TEMP] - yst[TEMP])
-
-    if activate:
-        dyst[16:21] = yst_in1[Q] / yst[VOL] * (yst_in1[16:21] - yst[16:21])
+        dyst[:21] = 0.0
 
     dyst[VOL] = yst_in1[Q] - yst_in1[VOL]  # change in volume
 
@@ -167,9 +170,14 @@ class Storage(Module):
 
         t_eval = np.array([step, step + timestep])  # time interval for odeint
 
-        ode = odeint(storageequations, self.yst0, t_eval, tfirst=True, args=(yst_in1, self.tempmodel, self.activate))
-
-        yst_int = ode[1]
+        if self.curr_vol > 0.0:
+            ode = odeint(storageequations, self.yst0, t_eval, tfirst=True, args=(yst_in1, self.tempmodel, self.activate))
+            yst_int = ode[1]
+        else:
+            yst_int = self.yst0.copy()
+            if yst_in1[Q] > 0.0:
+                yst_int[:21] = yst_in1[:21]
+                yst_int[VOL] = yst_in1[Q] * timestep
         # y = yst_out
         # u = yst_in1
         # x : yst_int

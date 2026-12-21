@@ -115,7 +115,7 @@ class ADM1Reactor(Module):
     """
 
     def __init__(self, yd0, digesterpar, interfacepar, dim):
-        self.yd0 = yd0
+        self.yd0 = np.copy(yd0)
         self.y_in1 = np.zeros(22)
         self.digesterpar = digesterpar
         self.interfacepar = interfacepar
@@ -220,7 +220,7 @@ class ADM1Reactor(Module):
         # [S_SU, S_AA, S_FA, S_VA, S_BU, S_PRO, S_AC, S_H2, S_CH4, S_IC, S_IN, S_I, X_XC, X_CH, X_PR,
         #  X_LI, X_SU, X_AA, X_FA, X_C4, X_PRO, X_AC, X_H2, X_I, S_CAT, S_AN, S_HVA, S_HBU, S_HPRO, S_HAC,
         #  S_HCO3, S_NH3, S_GAS_H2, S_GAS_CH4, S_GAS_CO2, Q_D, T_D, S_D1_D, S_D2_D, S_D3_D, X_D4_D, X_D5_D]
-        self.yd0[:] = yd_int[:]  # initial integration values for next integration
+        self.yd0 = yd_int.copy()  # initial integration values for next integration
 
         # y = yd_out
         # u = yd_in
@@ -525,7 +525,7 @@ def adm1equations(t, yd, yd_in, digesterpar, t_op, dim):
     i_ph_ac = phlim_ac**n_ac / (s_h_ion**n_ac + phlim_ac**n_ac)
     i_ph_h2 = phlim_h2**n_h2 / (s_h_ion**n_h2 + phlim_h2**n_h2)
 
-    i_in_lim = 1.0 / (1.0 + k_s_in / ydtemp[S_IN])
+    i_in_lim = ydtemp[S_IN] / (ydtemp[S_IN] + k_s_in) if ydtemp[S_IN] > 0.0 else 0.0
     i_h2_fa = 1.0 / (1.0 + ydtemp[S_H2] / k_ih2_fa)
     i_h2_c4 = 1.0 / (1.0 + ydtemp[S_H2] / k_ih2_c4)
     i_h2_pro = 1.0 / (1.0 + ydtemp[S_H2] / k_ih2_pro)
@@ -1195,7 +1195,7 @@ def adm2asm(y_in2, t_op, interfacepar):
     if (biomass_bion / fnxc) <= (biomass - biomass_nobio):
         xstemp = biomass_bion / fnxc  # all biomass N used
         remaincod = biomass - biomass_nobio - xstemp
-        if (y_in2_temp[10] * 14000.0 / fnaa) >= remaincod:  # use part of remaining S_IN to form XS
+        if (y_in2_temp[10] * 14000.0 / fnxc) >= remaincod:  # use part of remaining S_IN to form XS
             xstemp += remaincod
         else:
             raise ValueError('Not enough nitrogen to map the requested XS part of biomass')
