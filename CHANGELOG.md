@@ -1,5 +1,13 @@
 # Changelog
 
+<h2> Version 0.0.18 (development) </h2>
+
+- Publishing a GitHub release now builds, checks and uploads the package to PyPI (`pypi-publish.yml`, using PyPI
+  Trusted Publishing).
+- Bugfix: the source distribution keeps the `src` layout, so a wheel can be built from it. 0.0.17 was released
+  as a wheel only.
+- No changes to the simulation code compared to 0.0.17.
+
 <h2> Version 0.0.17 (development) </h2>
 
 - **Python 3.12–3.15 are supported; Python 3.10 (end of life since October 2026) and 3.11 are dropped.**

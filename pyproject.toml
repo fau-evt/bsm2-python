@@ -71,7 +71,9 @@ raw-options = { version_scheme = "no-guess-dev" }
 [tool.hatch.build.hooks.vcs]
 version-file = "src/bsm2_python/_version.py"
 
-[tool.hatch.build]
+# Only the wheel maps src/bsm2_python to bsm2_python. The sdist keeps the src layout,
+# so that a wheel can be built from it again (pip falls back to the sdist if needed).
+[tool.hatch.build.targets.wheel]
 packages = ["src/bsm2_python"]
 
 [tool.hatch.build.targets.sdist]

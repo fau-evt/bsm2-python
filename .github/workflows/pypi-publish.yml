@@ -1,0 +1,97 @@
+name: Publish to PyPI
+
+# Publishing a GitHub release (for a tag such as v0.0.18) builds the sdist and the wheel, checks them and
+# uploads them to PyPI. A manual run (Actions > Publish to PyPI > Run workflow) only builds and checks the
+# distributions, so the workflow can be tried without uploading anything.
+#
+# Uploads use PyPI Trusted Publishing (OpenID Connect): no API token is stored in GitHub. PyPI must list
+# this repository, this workflow file (pypi-publish.yml) and the environment "pypi" as a trusted publisher.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and check distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # hatch-vcs derives the version from the git tags
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14' # the default hatch environment uses Python 3.14
+
+      - name: Install build tools
+        run: python -m pip install "hatch>=1.18,<2" twine
+
+      - name: Build sdist and wheel
+        run: hatch build
+
+      - name: Check that the version matches the release tag
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          wheel="$(ls dist/*.whl)"
+          version="$(basename "$wheel" | cut -d- -f2)"
+          echo "Release tag: $TAG, package version: $version"
+          if [ "$version" != "${TAG#v}" ]; then
+            echo "::error::Package version $version does not match release tag $TAG (expected tag v$version)."
+            exit 1
+          fi
+
+      - name: Check package metadata
+        run: twine check --strict dist/*
+
+      - name: Check that a wheel can be built from the sdist
+        run: python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/from-sdist" dist/*.tar.gz
+
+      - name: Smoke-test the wheel in a clean environment
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          "$RUNNER_TEMP/smoke/bin/python" -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/smoke/bin/python" - <<'EOF'
+          import numpy as np
+
+          import bsm2_python
+          from bsm2_python import BSM1OL
+
+          print('bsm2_python', bsm2_python.__version__)
+          model = BSM1OL(endtime=0.1, timestep=15 / 60 / 24)
+          for i, _ in enumerate(model.simtime):
+              model.step(i)
+          assert np.isfinite(model.ys_eff_all).all(), 'BSM1 effluent is not finite'
+          print('BSM1OL smoke run ok:', len(model.simtime), 'steps')
+          EOF
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-package-distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Upload to PyPI
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/bsm2-python/
+    permissions:
+      id-token: write # lets the job request the OIDC token that Trusted Publishing exchanges for an upload token
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
