@@ -1,5 +1,12 @@
 # Changelog
 
+<h2> Version 0.0.19 (development) </h2>
+
+- The nitrogen check in the ADM1-to-ASM1 interface uses `fnaa` again, as in the MATLAB reference
+  (`adm2asm_v3_bsm2.c`). PR #13 had changed it to `fnxc` in 0.0.17. No effect on results with the BSM2 parameters.
+- The closed-loop test compares day 50 with MATLAB's day 50, with a tolerance of 3 % instead of 30 %. It used to
+  compare day 5 with day 50, so it did not notice that the PI controller did not integrate (fixed in 0.0.17).
+
 <h2> Version 0.0.18 (development) </h2>
 
 - Publishing a GitHub release now builds, checks and uploads the package to PyPI (`pypi-publish.yml`, using PyPI

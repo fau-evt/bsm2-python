@@ -1193,7 +1193,9 @@ def adm2asm(y_in2, t_op, interfacepar):
     if (biomass_bion / fnxc) <= (biomass - biomass_nobio):
         xstemp = biomass_bion / fnxc  # all biomass N used
         remaincod = biomass - biomass_nobio - xstemp
-        if (y_in2_temp[10] * 14000.0 / fnxc) >= remaincod:  # use part of remaining S_IN to form XS
+        # Keep `fnaa` here: adm2asm_v3_bsm2.c uses it for this check, although XS is formed with `fnxc`.
+        # bsm2-python has to stick to the MATLAB BSM2 ground truth (reverts this part of PR #13).
+        if (y_in2_temp[10] * 14000.0 / fnaa) >= remaincod:  # use part of remaining S_IN to form XS
             xstemp += remaincod
         else:
             raise ValueError('Not enough nitrogen to map the requested XS part of biomass')

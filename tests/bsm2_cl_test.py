@@ -1,6 +1,9 @@
 """Execution file for the BSM2 Closed Loop Test Case.
 The test case is based on the BSM2 Benchmark Simulation Model No. 2 (BSM2) including the controllers.
 But it runs the BSM2 model with dynamic influent data.
+
+The MATLAB reference is the effluent of `bsm2_cl_test.slx` at its stop time, day 50. The simulation has to cover
+the same 50 days with the same sensor noise file: an earlier day is a different point of the dynamic influent.
 """
 
 import time
@@ -13,7 +16,12 @@ from bsm2_python.log import logger
 
 
 def test_bsm2_cl():
-    bsm2_cl = BSM2CL(endtime=5, timestep=1 / 60 / 24, tempmodel=False, activate=False, use_noise=2)
+    bsm2_cl = BSM2CL(endtime=50, timestep=1 / 60 / 24, tempmodel=False, activate=False, use_noise=1)
+    # the noise file covers 609 days and is searched in every step: keep only the simulated part (twice as fast)
+    in_simtime = bsm2_cl.noise_timestep <= bsm2_cl.endtime + 1
+    bsm2_cl.noise_so4 = bsm2_cl.noise_so4[in_simtime]
+    bsm2_cl.noise_timestep = bsm2_cl.noise_timestep[in_simtime]
+
     start = time.perf_counter()
     for idx, _ in enumerate(tqdm(bsm2_cl.simtime)):
         bsm2_cl.step(idx)
@@ -46,7 +54,19 @@ def test_bsm2_cl():
             0,
         ]
     )
-    assert np.allclose(bsm2_cl.y_eff_all[-1, :], y_eff_matlab, rtol=3e-1, atol=1e0)
+    # largest deviation: 1.8 % (ammonium). Without integral action in the oxygen controller it is 25 %.
+    np.testing.assert_allclose(bsm2_cl.y_eff_all[-1, :], y_eff_matlab, rtol=3e-2, atol=1e-6)
 
 
-test_bsm2_cl()
+def test_bsm2_cl_random_noise_is_reproducible():
+    runs = [BSM2CL(endtime=0.05, use_noise=2, noise_seed=seed) for seed in (1, 1, 2)]
+    for bsm2_cl in runs:
+        for idx, _ in enumerate(bsm2_cl.simtime):
+            bsm2_cl.step(idx)
+    klas = [bsm2_cl.kla4_a for bsm2_cl in runs]
+    assert klas[0] == klas[1]
+    assert klas[0] != klas[2]
+
+
+if __name__ == '__main__':
+    test_bsm2_cl()
