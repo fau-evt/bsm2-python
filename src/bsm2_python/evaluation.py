@@ -206,9 +206,9 @@ class Evaluation:
                             line += str(value['values'][row]) + ';'
                     # if current data object has no data write empty columns to the line
                     else:
-                        line += ';;'
-                        for _, _ in data_object.data_dict.items():
-                            line += ';;'
+                        line += ';'
+                        for _ in data_object.data_dict:
+                            line += ';'
                 f.write(line + '\n')
         logger.info('Data exported to ' + self.filepath)
 
